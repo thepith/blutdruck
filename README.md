@@ -11,18 +11,19 @@ Blutdruck-Tracker als Web-App fürs iPhone. Läuft offline, alle Messwerte bleib
 - Messplan: zwei feste Messungen am Tag und höchstens eine gezielte oder zufällige
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
-- Erinnerungen über die Kurzbefehle-App, nur im Heim-WLAN und außerhalb von Terminen (**nur iPhone und iPad**)
+- Vorschlag für tägliche Erinnerungszeiten, auf jedem Handy nutzbar
 
 ## iPhone und Android
 
-Die App ist fürs iPhone gebaut. Als Web-App läuft sie auch in Chrome auf Android, dort aber ohne Erinnerungen. Auf einem Android-Gerät ist sie nicht getestet.
+Die App ist fürs iPhone gebaut. Als Web-App läuft sie auch in Chrome auf Android, ist dort aber nicht auf einem echten Gerät getestet.
 
 | Funktion | iPhone, iPad | Android |
 | --- | --- | --- |
 | Messen, Verlauf, Auswertung, Messplan | ja | ja |
 | Offline-Nutzung | ja | ja |
 | Backup, CSV, Arztbericht als PDF | ja | ja |
-| Erinnerungen über Kurzbefehle, mit WLAN- und Kalenderprüfung | ja | **nein** |
+| Tägliche Erinnerungen über Wecker, Kalender oder Erinnerungen-App | ja | ja |
+| Erinnerungen nur zu Hause und außerhalb von Terminen (Kurzbefehle) | ja | **nein** |
 
 ## Installation (iPhone)
 
@@ -46,82 +47,49 @@ Unter „Mehr“ → „Backup oder CSV laden“. Eine Zeile je Messung: Datum u
 01.01.2026, 08:00;120;80;70
 ```
 
-## Erinnerungen mit Kurzbefehlen
+## Erinnerungen
 
-**Nur iPhone und iPad.** Dieser Teil nutzt Apples Kurzbefehle-App, die es auf Android nicht gibt.
+Eine Web-App kann ohne Server keine Erinnerungen auslösen. Deshalb übernimmt das Handy selbst das Erinnern, jeden Tag zu denselben Zeiten:
 
-Die Web-App kann selbst keine Erinnerungen auslösen. Sie übergibt deshalb eine Liste erlaubter Stunden an einen Kurzbefehl. Ein zweiter Kurzbefehl prüft zu festen Uhrzeiten, ob eine Messung ansteht.
+| Uhrzeit | Messung |
+| --- | --- |
+| 7:00 | fest, morgens |
+| 10:00, 13:00, 16:00 | zusätzlich |
+| 19:00 | fest, abends |
 
-Die Namen der Aktionen können je nach iOS-Version leicht abweichen.
+Die Messungen morgens und abends sind am wichtigsten, die dazwischen dürfen ausfallen. Werden die festen Zeiten in der App geändert, stehen die passenden Uhrzeiten unter „Mehr“ → „Erinnerungen“.
 
-### 1. Kurzbefehl „Blutdruck planen“
+### Einfach (iPhone und Android)
 
-Der Name muss genau so lauten, weil die App ihn darüber aufruft.
+Für jede Uhrzeit eine tägliche Erinnerung anlegen, zum Beispiel in der Erinnerungen-, Kalender- oder Wecker-App.
 
-1. **Datei sichern**
-   - Datei: **Kurzbefehleingabe**
-   - Nach Speicherort fragen: **aus**
-   - Ordner: „Shortcuts“ bzw. „Kurzbefehle“ in iCloud Drive
-   - Unterpfad: `blutdruck.txt`
-   - Überschreiben, falls vorhanden: **an**
+### Nur zu Hause und außerhalb von Terminen (nur iPhone und iPad)
 
-### 2. Kurzbefehl „Blutdruck prüfen“
+Dieser Teil nutzt Apples Kurzbefehle-App. Die Namen der Aktionen können je nach iOS-Version leicht abweichen.
 
-1. **Datum**: Aktuelles Datum
-2. **Datum formatieren**: Variable **Datum**, Format „Eigenes“, `yyyyMMddHH`
-3. **Datei aus Ordner abrufen**: derselbe Ordner, Pfad `blutdruck.txt`
-4. **Text**: nur die Variable **Datei**
-5. **Netzwerkdetails abrufen**: WLAN, Netzwerkname
-6. **Wenn** *Text* enthält *Formatiertes Datum*
-   1. **Wenn** *Netzwerkname* ist `Name des Heim-WLANs`
-      1. **Datum anpassen**: 12 Stunden vom Aktuellen Datum subtrahieren
-      2. **Datum anpassen**: 15 Minuten zum Aktuellen Datum addieren
-      3. **Kalenderereignisse suchen**, alle Filter müssen zutreffen:
-         - Startdatum ist zwischen dem Ergebnis aus 1 und dem Ergebnis aus 2
-         - Enddatum ist in den nächsten 1 Tag
-         - Ganztägig: Nein
-      4. **Zählen**: Objekte in den gefundenen Kalenderereignissen
-      5. **Wenn** *Anzahl* ist `0`
-         1. **Mitteilung anzeigen**: „Zeit, den Blutdruck zu messen“
+**Kurzbefehl „Blutdruck prüfen“**
+
+1. **Netzwerkdetails abrufen**: WLAN, Netzwerkname
+2. **Wenn** *Netzwerkname* ist `Name des Heim-WLANs`
+   1. **Datum anpassen**: 12 Stunden vom Aktuellen Datum subtrahieren
+   2. **Datum anpassen**: 15 Minuten zum Aktuellen Datum addieren
+   3. **Kalenderereignisse suchen**, alle Filter müssen zutreffen:
+      - Startdatum ist zwischen dem Ergebnis aus 1 und dem Ergebnis aus 2
+      - Enddatum ist in den nächsten 1 Tag
+      - Ganztägig: Nein
+   4. **Zählen**: Objekte in den gefundenen Kalenderereignissen
+   5. **Wenn** *Anzahl* ist `0`
+      1. **Mitteilung anzeigen**: „Zeit, den Blutdruck zu messen“
 
 Damit bleibt die Erinnerung während eines Termins und in den 15 Minuten davor aus. Ganztägige Termine und Termine, die vor mehr als 12 Stunden begonnen haben, werden nicht beachtet.
 
-### 3. App verbinden
+**Automationen**
 
-1. In der App unter „Mehr“ den Schalter „Kurzbefehl ‚Blutdruck planen‘ verwenden“ einschalten.
-2. Unter „Messen“ auf „Zeiten an Kurzbefehl übergeben“ tippen und die Nachfragen erlauben.
-3. Zur Kontrolle in „Dateien“ die `blutdruck.txt` öffnen. Sie enthält zehnstellige Zahlen im Format JJJJMMTTHH, durch Kommas getrennt.
+In „Kurzbefehle“ unter „Automation“ für jede Uhrzeit aus der Tabelle eine Automation **Tageszeit** anlegen: täglich, „Sofort ausführen“, Kurzbefehl „Blutdruck prüfen“.
 
-**Nach jeder Messung erneut übergeben.** Sonst erinnert der Kurzbefehl für dieselbe Messzeit noch einmal. Die festen Zeiten reichen 14 Tage voraus, die Zusatzmessung nur bis zum nächsten Tag.
+**Testen:** Den Kurzbefehl zu Hause von Hand starten. Ohne laufenden Termin kommt die Mitteilung, mit einem laufenden Testtermin nicht.
 
-### 4. Automationen
-
-In „Kurzbefehle“ unter „Automation“ für jede Uhrzeit eine Automation **Tageszeit** anlegen: täglich, „Sofort ausführen“, Kurzbefehl „Blutdruck prüfen“.
-
-| Uhrzeit | Zweck |
-| --- | --- |
-| 7:05, 8:05 | feste Messung morgens |
-| 10:05, 12:05, 14:05, 16:05 | Zusatzmessung |
-| 19:05, 20:05 | feste Messung abends |
-
-Dazu eine Automation **WLAN** für das Heimnetz, ebenfalls mit „Sofort ausführen“. Sie erinnert, wenn man während einer Messzeit nach Hause kommt.
-
-Die Uhrzeiten passen zu den Voreinstellungen (feste Messungen um 7 und 19 Uhr). Werden sie in der App geändert, müssen die Automationen angepasst werden.
-
-### Testen
-
-1. In „Blutdruck prüfen“ das erste „Wenn“ von *enthält* auf *enthält nicht* stellen.
-2. Den Kurzbefehl außerhalb einer Messzeit zu Hause starten. Ohne laufenden Termin muss die Mitteilung kommen, mit einem laufenden Testtermin nicht.
-3. Danach wieder auf *enthält* zurückstellen.
-
-### Fehlerbehebung
-
-| Problem | Lösung |
-| --- | --- |
-| „Keine Konvertierung von Text in Datum“ | In „Datum formatieren“ muss die Variable **Datum** stehen, kein getippter Text. Im ersten „Wenn“ steht links **Text**, nicht das Datum. |
-| `blutdruck.txt` enthält geschweifte Klammern | Es läuft noch eine alte App-Version. App schließen, neu öffnen und Zeiten erneut übergeben. |
-| Erinnerung kommt doppelt | Das WLAN hat sich während der Messzeit neu verbunden. Nach der Messung die Zeiten übergeben. |
-| Gar keine Erinnerung | Prüfen, ob die Automationen auf „Sofort ausführen“ stehen und Mitteilungen für „Kurzbefehle“ erlaubt sind. |
+**Es kommt keine Erinnerung?** Prüfen, ob die Automationen auf „Sofort ausführen“ stehen und Mitteilungen für „Kurzbefehle“ erlaubt sind.
 
 ## Wie gerechnet wird
 
