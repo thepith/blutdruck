@@ -107,7 +107,7 @@ function models(){const E=past();if(E.length<3)return null;if(!cache)cache={sys:
 const LEN=1.5;
 function planDay(off){const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()+off);const k=dkey(day),st=S.set;
   if(!S.plan[k]){const now=new Date(),min=off?0:now.getHours()+now.getMinutes()/60,c=[];
-    for(let h=st.from;h+LEN<=st.to;h+=.5)if(h>=min&&Math.abs(h-st.morning)>=2&&Math.abs(h-st.evening)>=2)c.push(h);
+    for(let h=st.from;h+LEN<=st.to;h+=.5)if(h>=min&&Math.abs(h-st.morning)>=2&&Math.abs(h-st.evening)>=2&&(!st.shortcut||h%2===0))c.push(h);
     const m=models();S.plan[k]={x:chooseExtra(day,c,m&&m.sys,past().length,st.limit,k)};
     const old=Object.keys(S.plan).sort();while(old.length>60)delete S.plan[old.shift()];
     try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -116,6 +116,11 @@ function planDay(off){const day=new Date();day.setHours(0,0,0,0);day.setDate(day
 const done=s=>S.entries.some(e=>e.t>=s.start-9e5&&e.t<=s.end);
 const upcoming=()=>[...planDay(0),...planDay(1)].filter(s=>s.end>Date.now()&&!done(s));
 const kindAt=t=>{const d=new Date(t);if(dkey(d)!==dkey(new Date()))return'spontan';const s=planDay(0).find(s=>t>=s.start-9e5&&t<=s.end);return s?s.kind:'spontan'};
+// Für den Kurzbefehl: alle Stunden (JJJJMMTTHH), in denen erinnert werden darf. Feste Zeiten 14 Tage im Voraus.
+function hourList(){const out=[],add=(a,b)=>{const d=new Date(a);if(d.getMinutes())d.setHours(d.getHours()+1,0,0,0);for(;+d<b;d.setHours(d.getHours()+1))out.push(dkey(d).replace(/-/g,'')+pad(d.getHours()))};
+  upcoming().forEach(s=>add(s.start,s.end));
+  for(let i=2;i<14;i++)for(const h of[S.set.morning,S.set.evening]){const d=new Date();d.setDate(d.getDate()+i);d.setHours(h,0,0,0);add(+d,+d+LEN*36e5)}
+  return out.join(',')}
 const slotText=s=>{const d=new Date(s.start),e=new Date(s.end);return(dkey(d)===dkey(new Date())?'Heute':'Morgen')+', '+clock(d.getHours()+d.getMinutes()/60)+'–'+clock(e.getHours()+e.getMinutes()/60)+' Uhr'};
 
 function summary(){const m=models();if(!m)return null;const E=past(),g=wakeGrid(E,Date.now(),30,S.set.from,S.set.to),a=GP.average(m.sys,g),b=GP.average(m.dia,g);
@@ -240,7 +245,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(a==='restore')$('#file').click();
   if(a==='print'){tab='bericht';draw();scrollTo(0,0)}
   if(a==='doprint')give('Blutdruck-Bericht-'+dkey(new Date())+'.pdf',makePDF(),'application/pdf');
-  if(a==='shortcut')location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Blutdruck planen')+'&input=text&text='+encodeURIComponent(JSON.stringify(upcoming().map(s=>({start:localISO(s.start),ende:localISO(s.end),art:s.kind}))))});
+  if(a==='shortcut')location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Blutdruck planen')+'&input=text&text='+encodeURIComponent(hourList())});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='messen'){const f=$('#f');if(f&&!f.sys.value&&!f.dia.value&&!f.note.value)draw()}});
 draw();
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
