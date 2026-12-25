@@ -7,7 +7,7 @@ Blutdruck-Tracker als Web-App. Läuft offline, alle Messwerte bleiben lokal auf 
 ## Funktionen
 
 - Oberer und unterer Wert, Puls und Notiz erfassen
-- Verlauf und geschätzter Tagesverlauf mit Unsicherheit
+- Verlauf, geschätzter Tagesverlauf und Langzeittrend mit Unsicherheit
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
 
@@ -42,6 +42,8 @@ Die App erinnert nicht selbst. Wer möchte, legt sich dafür eine tägliche Erin
 ## Wie gerechnet wird
 
 Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck) und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen der letzten Zeit und gilt für 7 bis 22 Uhr. Zum Vergleich zeigt die App den einfachen Mittelwert der letzten 7 Tage aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr).
+
+Der Langzeittrend zeigt das geschätzte Tagesmittel über höchstens ein Jahr. Dazu vergleicht die App die letzten 30 Tage mit den 30 Tagen davor, bei weniger Daten entsprechend kürzere Zeiträume. Als Veränderung gilt nur, was größer ist als die Unsicherheit.
 
 Die Schätzung gilt nur für Situationen, in denen gemessen wird, also zum Beispiel zu Hause und in freier Zeit. Mit weniger als etwa 20 Messungen ist sie sehr unsicher.
 
