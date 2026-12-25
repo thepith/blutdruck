@@ -137,10 +137,10 @@ function dayChart(){const m=models(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY
     s+=`<polygon points="${u.concat(l).join(' ')}" fill="var(--${k})" opacity=".16"/><polyline points="${hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean)).join(' ')}" fill="none" stroke="var(--${k})" stroke-width="2.5"/>`;
     for(const e of E){const d=new Date(e.t),h=d.getHours()+d.getMinutes()/60;if(h>=x0&&h<=x1)s+=`<circle cx="${f.X(h)}" cy="${f.Y(e[k])}" r="2.5" fill="var(--${k})" opacity=".55"/>`}}
   return`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="Geschätzter Tagesverlauf von oberem und unterem Wert">${s}</svg>`}
-function histChart(){const E=past().filter(e=>e.t>Date.now()-60*GP.DAY).sort((a,b)=>a.t-b.t);if(!E.length)return'';const x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),tk=[.12,.5,.88].map(q=>x0+q*(x1-x0));
+function histChart(days=60){const E=past().filter(e=>e.t>Date.now()-days*GP.DAY).sort((a,b)=>a.t-b.t);if(!E.length)return'';const x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),tk=[.12,.5,.88].map(q=>x0+q*(x1-x0));
   const f=frame(x0,x1,lo,hi,tk,tk.map(t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})));let s=f.s;
   for(const e of E)s+=`<line x1="${f.X(e.t)}" x2="${f.X(e.t)}" y1="${f.Y(e.sys)}" y2="${f.Y(e.dia)}" stroke="var(--line)"/><circle cx="${f.X(e.t)}" cy="${f.Y(e.sys)}" r="3" fill="var(--sys)"/><circle cx="${f.X(e.t)}" cy="${f.Y(e.dia)}" r="3" fill="var(--dia)"/>`;
-  return`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="Messwerte der letzten 60 Tage">${s}</svg>`}
+  return`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="Messwerte der letzten ${days} Tage">${s}</svg>`}
 const KEYL='<div class="key"><span><i style="background:var(--sys)"></i>Oberer Wert</span><span><i style="background:var(--dia)"></i>Unterer Wert</span></div>';
 
 const V={
@@ -163,14 +163,40 @@ auswertung(){const s=summary();if(!s)return'<h1>Auswertung</h1><section class="c
   ${s.fx.length?`<section class="card"><h2>Einfluss der Anlässe</h2>${s.fx.map(f=>`<div class="row"><span>${TAGS[f.t]} <span class="mute">(${f.n})</span></span><b>${f.mean>=0?'+':'−'}${Math.abs(r(f.mean))} ± ${r(2*f.sd)}</b></div>`).join('')}<p class="mute">Oberer Wert in mmHg. Zusammenhang, kein Beweis für eine Ursache.</p></section>`:''}
   <p class="mute">Schätzung aus deinen eigenen Daten, keine Diagnose.</p>`},
 mehr(){const o=S.set,opt=(a,b,v)=>{let s='';for(let h=a;h<=b;h++)s+=`<option value="${h}"${h===v?' selected':''}>${h}:00 Uhr</option>`;return s};return`<h1>Mehr</h1>${msg}
-  <section class="card"><h2>Daten sichern</h2><p class="mute">Deine Werte liegen nur auf diesem iPhone. ${S.backup?'Letztes Backup: '+when(S.backup)+'.':'Es gibt noch kein Backup.'}</p><div class="btns"><button data-a="json">Backup</button><button data-a="restore">Backup oder CSV laden</button><button data-a="csv">CSV</button><button data-a="print">Arztbericht drucken</button></div><input type="file" id="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain,text/tab-separated-values" hidden></section>
+  <section class="card"><h2>Daten sichern</h2><p class="mute">Deine Werte liegen nur auf diesem iPhone. ${S.backup?'Letztes Backup: '+when(S.backup)+'.':'Es gibt noch kein Backup.'}</p><div class="btns"><button data-a="json">Backup</button><button data-a="restore">Backup oder CSV laden</button><button data-a="csv">CSV</button><button data-a="print">Arztbericht (PDF)</button></div><input type="file" id="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain,text/tab-separated-values" hidden></section>
   <section class="card" id="set"><h2>Messplan</h2><label>Feste Messung morgens<select data-s="morning">${opt(5,11,o.morning)}</select></label><label>Feste Messung abends<select data-s="evening">${opt(16,21,o.evening)}</select></label><label>Messen frühestens ab<select data-s="from">${opt(5,10,o.from)}</select></label><label>Messen spätestens bis<select data-s="to">${opt(20,23,o.to)}</select></label><label>Hohe Werte ab (oberer Wert)<input data-s="limit" inputmode="numeric" value="${o.limit}"></label><p class="mute">Dazu kommt höchstens eine gezielte oder zufällige Messung am Tag. Änderungen gelten ab sofort.</p><label><input type="checkbox" data-s="shortcut"${o.shortcut?' checked':''}>Kurzbefehl „Blutdruck planen“ verwenden</label></section>
   <section class="card"><h2>Richtig messen</h2><p>5 Minuten ruhig sitzen, Rücken angelehnt, Arm auf Herzhöhe, nicht sprechen. Nach 1–2 Minuten ein zweites Mal messen und beide Werte eintragen.</p></section>`}
 };
-function report(){const s=summary(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY).sort((a,b)=>a.t-b.t),r=Math.round;return`<div class="noprint btns" style="margin-bottom:14px"><button data-t="mehr">Zurück</button><button data-a="doprint">Drucken / PDF</button></div><h1>Blutdruck, letzte 30 Tage</h1><p>Stand ${new Date().toLocaleDateString('de-DE')}, ${E.length} Messungen zu Hause</p>${s?`<p><b>Feste Messungen, 7 Tage:</b> ${s.fixed?r(s.fixed.sys)+'/'+r(s.fixed.dia)+' mmHg (n = '+s.fixed.n+')':'keine'}<br><b>Modellschätzung, 30 Tage:</b> ${r(s.a.mean)}/${r(s.b.mean)} mmHg (±${r(2*s.a.sd)}/${r(2*s.b.sd)})</p>`:''}<section class="card">${KEYL}${histChart()}</section><section class="card">${E.map(e=>`<div class="row"><span>${when(e.t)}</span><span class="mute">${e.tag?TAGS[e.tag]:''}</span><b>${e.sys}/${e.dia}${e.pulse?' · '+e.pulse:''}</b></div>`).join('')}</section>`}
+const RDAYS=90;
+function reportData(){const E=past().filter(e=>e.t>Date.now()-RDAYS*GP.DAY).sort((a,b)=>a.t-b.t),s=summary(),r=Math.round,av=k=>r(E.reduce((q,e)=>q+e[k],0)/E.length),L=[];
+  if(E.length)L.push(['Alle Messungen',`${av('sys')}/${av('dia')} mmHg (${E.length} Messungen, einfacher Mittelwert)`]);
+  L.push(['Feste Messungen, 7 Tage',s&&s.fixed?`${r(s.fixed.sys)}/${r(s.fixed.dia)} mmHg (${s.fixed.n} Messungen morgens und abends)`:'keine']);
+  if(s)L.push(['Modellschätzung, 30 Tage',`${r(s.a.mean)}/${r(s.b.mean)} mmHg (Unsicherheit ±${r(2*s.a.sd)}/${r(2*s.b.sd)})`]);
+  return{E,L,sub:`Letzte ${RDAYS} Tage, Stand ${new Date().toLocaleDateString('de-DE')}. Selbst gemessen.`}}
+function report(){const{E,L,sub}=reportData();return`<div class="btns" style="margin-bottom:14px"><button data-t="mehr">Zurück</button><button data-a="doprint">PDF teilen oder drucken</button></div><h1>Blutdruckbericht</h1><p>${sub}</p><section class="card">${L.map(([a,b])=>`<p><b>${a}</b><br>${b}</p>`).join('')}</section><section class="card">${KEYL}${histChart(RDAYS)}</section><section class="card">${E.map(e=>`<div class="row"><span>${when(e.t)}</span><span class="mute">${e.tag?TAGS[e.tag]:''}</span><b>${e.sys}/${e.dia}${e.pulse?' · '+e.pulse:''}</b></div>`).join('')}</section>`}
+// Kleiner PDF-Schreiber (A4, Helvetica), damit der Bericht ohne Druckbefehl und offline entsteht
+function makePDF(){const{E,L,sub}=reportData(),pages=[];let c='';
+  const T=(x,y,t,z=10,b=0,g='.1')=>c+=`BT ${g} g /F${b?2:1} ${z} Tf ${x} ${y.toFixed(1)} Td (${String(t).replace(/[\\()]/g,'\\$&')}) Tj ET\n`;
+  const line=(x1,y1,x2,y2,g='.82')=>c+=`${g} G .6 w ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S\n`;
+  const SYS='.72 .26 .23',DIA='.18 .43 .69',dot=(x,y,col)=>c+=`${col} RG 1 J 4.5 w ${x.toFixed(1)} ${y.toFixed(1)} m ${x.toFixed(1)} ${y.toFixed(1)} l S 0 J\n`;
+  T(50,785,'Blutdruckbericht',20,1);T(50,767,sub,10,0,'.35');T(330,785,'Name:',10,0,'.35');line(362,783,545,783,'.5');
+  let y=738;for(const[a,b]of L){T(50,y,a,10,1);T(195,y,b);y-=16}
+  if(E.length){const top=y-22,bot=top-170,x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),X=t=>78+(t-x0)/(x1-x0)*462,Y=v=>bot+(v-lo)/(hi-lo)*(top-bot);
+    dot(80,top+13,SYS);T(87,top+9.5,'Oberer Wert (mmHg)',9);dot(195,top+13,DIA);T(202,top+9.5,'Unterer Wert (mmHg)',9);
+    for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20){line(75,Y(v),545,Y(v));T(52,Y(v)-3,v,9,0,'.35')}
+    for(const q of[.04,.35,.65,.93]){const t=x0+q*(x1-x0);T(X(t)-12,bot-14,new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}),9,0,'.35')}
+    for(const e of E){line(X(e.t),Y(e.sys),X(e.t),Y(e.dia));dot(X(e.t),Y(e.sys),SYS);dot(X(e.t),Y(e.dia),DIA)}
+    y=bot-42;const head=()=>{[[50,'Datum und Uhrzeit'],[195,'Oberer/Unterer'],[300,'Puls'],[355,'Anlass'],[460,'Art']].forEach(([x,t])=>T(x,y,t,10,1));line(50,y-5,545,y-5,'.4');y-=19};head();
+    for(const e of E){if(y<60){pages.push(c);c='';y=785;head()}
+      T(50,y,new Date(e.t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));T(195,y,e.sys+'/'+e.dia,10,1);T(300,y,e.pulse||'–');T(355,y,e.tag?TAGS[e.tag]:'');T(460,y,KINDS[e.kind]);line(50,y-5,545,y-5,'.9');y-=16}}
+  pages.push(c);const N=pages.length,O=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${N}/Kids[${pages.map((_,i)=>5+2*i+' 0 R').join(' ')}]>>`,...['Helvetica','Helvetica-Bold'].map(f=>`<</Type/Font/Subtype/Type1/BaseFont/${f}/Encoding/WinAnsiEncoding>>`)];
+  pages.forEach((t,i)=>{c=t;T(50,35,'Eigene Messungen mit Schätzung der App, keine Diagnose.',8,0,'.45');T(500,35,`Seite ${i+1}/${N}`,8,0,'.45');O.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`,`<</Length ${c.length}>>stream\n${c}endstream`)});
+  let out='%PDF-1.4\n';const at=[];O.forEach((o,i)=>{at.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});const xr=out.length;
+  out+=`xref\n0 ${O.length+1}\n0000000000 65535 f \n${at.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size ${O.length+1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+  return Uint8Array.from(out,ch=>{const n=ch.charCodeAt(0);return n<256?n:ch==='–'?150:ch==='−'?45:n===0x202f?32:63})}
 V.bericht=report;
 function draw(){$('#app').innerHTML=V[tab]();$('#nav').innerHTML=[['messen','Messen'],['verlauf','Verlauf'],['auswertung','Auswertung'],['mehr','Mehr']].map(([k,v])=>`<button data-t="${k}"${k===tab?' aria-current="page"':''}>${v}</button>`).join('')}
-async function give(name,text,type){const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return true}catch(e){return false}}
+async function give(name,text,type){const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return true}
 const box=(t,w)=>`<div class="${w?'warn':'card'}" role="status" style="${w?'':'background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px'}">${t}</div>`;
 document.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target),num=k=>/^\d+$/.test((d.get(k)||'').trim())?+d.get(k):NaN,sys=num('sys'),dia=num('dia'),pr=(d.get('pulse')||'').trim(),pulse=pr?num('pulse'):null,t=+new Date(d.get('t'));
@@ -202,7 +228,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(a==='csv'){const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};give('Blutdruck-'+dkey(new Date())+'.csv','\ufeffZeit;Oberer;Unterer;Puls;Anlass;Art;Notiz\r\n'+S.entries.slice().sort((x,y)=>x.t-y.t).map(x=>[localISO(x.t).replace('T',' '),x.sys,x.dia,x.pulse||'',x.tag?TAGS[x.tag]:'',KINDS[x.kind],q(x.note||'')].join(';')).join('\r\n'),'text/csv')}
   if(a==='restore')$('#file').click();
   if(a==='print'){tab='bericht';draw();scrollTo(0,0)}
-  if(a==='doprint')window.print();
+  if(a==='doprint')give('Blutdruck-Bericht-'+dkey(new Date())+'.pdf',makePDF(),'application/pdf');
   if(a==='shortcut')location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Blutdruck planen')+'&input=text&text='+encodeURIComponent(JSON.stringify(upcoming().map(s=>({start:localISO(s.start),ende:localISO(s.end),art:s.kind}))))});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='messen'){const f=$('#f');if(f&&!f.sys.value&&!f.dia.value&&!f.note.value)draw()}});
 draw();
