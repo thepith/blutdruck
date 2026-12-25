@@ -6,7 +6,7 @@ Blutdruck-Tracker als Web-App. Läuft offline, alle Messwerte bleiben lokal auf 
 
 ## Funktionen
 
-- Oberer und unterer Wert, Puls, Anlass (z. B. Stress) und Notiz erfassen
+- Oberer und unterer Wert, Puls und Notiz erfassen
 - Verlauf und geschätzter Tagesverlauf mit Unsicherheit
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
@@ -41,9 +41,7 @@ Die App erinnert nicht selbst. Wer möchte, legt sich dafür eine tägliche Erin
 
 ## Wie gerechnet wird
 
-Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck), Einfluss des Anlasses und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen der letzten Zeit und gilt für 7 bis 22 Uhr. Zum Vergleich zeigt die App den einfachen Mittelwert der letzten 7 Tage aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr).
-
-Messungen mit einem Anlass wie Stress oder Sport fließen ein, ihr geschätzter Einfluss wird aber herausgerechnet. Der Mittelwert gilt also für Situationen ohne besonderen Anlass.
+Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck) und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen der letzten Zeit und gilt für 7 bis 22 Uhr. Zum Vergleich zeigt die App den einfachen Mittelwert der letzten 7 Tage aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr).
 
 Die Schätzung gilt nur für Situationen, in denen gemessen wird, also zum Beispiel zu Hause und in freier Zeit. Mit weniger als etwa 20 Messungen ist sie sehr unsicher.
 
