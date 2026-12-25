@@ -58,11 +58,9 @@ Eine Web-App kann ohne Server keine Erinnerungen auslösen. Deshalb übernimmt d
 
 Die Zeiten lassen sich in der App unter „Mehr“ → „Messplan“ ändern. Die Erinnerungen auf dem Handy müssen dann von Hand angepasst werden.
 
-Der einfache Mittelwert für die Arztpraxis nutzt nur die Messungen morgens und abends.
-
 ## Wie gerechnet wird
 
-Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck), Einfluss des Anlasses und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum.
+Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck), Einfluss des Anlasses und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen, auch spontane und importierte. Zum Vergleich zeigt die App den einfachen Mittelwert der geplanten Messungen morgens und abends aus den letzten 7 Tagen.
 
 Wie oft Anlässe wie Stress vorkommen, schätzt die App aus den geplanten Messungen. Spontane Messungen zählen dafür nicht, weil sie oft gerade wegen eines Anlasses gemacht werden.
 
