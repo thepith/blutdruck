@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blutdruck</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blutdruck">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f4;--card:#fff;--ink:#17211f;--mute:#5b6865;--line:#d9dfdd;--acc:#0b6b60;--accink:#fff;--sys:#b8433a;--dia:#2f6db0;--warn:#fbe9e4;--warnink:#7c1f14}
+@media(prefers-color-scheme:dark){:root{--bg:#101514;--card:#1a2120;--ink:#e8eeec;--mute:#9daba7;--line:#303a38;--acc:#5cc7b7;--accink:#08201c;--sys:#f0877c;--dia:#7db3ee;--warn:#43211b;--warnink:#ffd5cb}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 90px)}
+main{max-width:620px;margin:auto}
+h1{font-size:28px;margin:4px 0 14px}h2{font-size:18px;margin:0 0 8px}
+section.card{background:var(--card);border-radius:14px;padding:16px;margin:0 0 14px}
+p{margin:0 0 10px}p:last-child{margin-bottom:0}.mute{color:var(--mute);font-size:15px}
+label{display:block;font-size:15px;color:var(--mute);margin-bottom:12px}
+input,select{display:block;width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px;min-height:46px;-webkit-appearance:none;appearance:none}
+input[type=checkbox]{display:inline-block;-webkit-appearance:auto;appearance:auto;width:22px;height:22px;min-height:0;margin:0 8px 0 0;vertical-align:middle}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.three input{font-size:26px;text-align:center;font-variant-numeric:tabular-nums}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;min-height:46px}
+button.main{background:var(--acc);color:var(--accink);border:0;width:100%;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.warn{background:var(--warn);color:var(--warnink);border-radius:14px;padding:14px;margin-bottom:14px}
+.big{font-size:34px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.15}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.row b{font-variant-numeric:tabular-nums}
+.row button{min-height:44px;padding:6px 10px;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mute);padding:14px 2px;font-size:15px}nav button[aria-current=page]{color:var(--acc);font-weight:650;box-shadow:inset 0 3px var(--acc)}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mute);font-size:12px}
+.key{display:flex;gap:16px;font-size:15px;margin-bottom:6px}.key i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:6px}
+[hidden]{display:none!important}
+@media print{nav,.noprint{display:none!important}body{background:#fff;color:#000;padding:0}section.card{padding:0;break-inside:avoid}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav" aria-label="Bereiche"></nav>
+
+<script id="model">
+// Gauß-Prozess: Konstante + Tagesrhythmus + Trend + Ornstein-Uhlenbeck + Anlass + Messrauschen
+const GP=(()=>{
+  const DAY=864e5;
+  const pt=(t,tag)=>{const d=new Date(t);return{d:t/DAY,h:d.getHours()+d.getMinutes()/60,tag:tag||''}};
+  const prior=s=>({day:7*s,trend:4*s,ou:6*s,tau:3,noise:4*s});
+  const curve=(a,b,p)=>{const dd=a.d-b.d,s=Math.sin(Math.PI*(a.h-b.h)/24);
+    return 400+p.day*p.day*Math.exp(-2*s*s/.5-dd*dd/16200)+p.trend*p.trend*Math.exp(-dd*dd/882)};
+  const full=(a,b,p)=>curve(a,b,p)+p.ou*p.ou*Math.exp(-Math.abs(a.d-b.d)*24/p.tau)+(a.tag&&a.tag===b.tag?100:0);
+  function chol(X,p){const n=X.length,L=[];
+    for(let i=0;i<n;i++){const Li=L[i]=new Float64Array(i+1);
+      for(let j=0;j<=i;j++){let s=full(X[i],X[j],p)+(i===j?p.noise*p.noise:0);const Lj=L[j];
+        for(let k=0;k<j;k++)s-=Li[k]*Lj[k];
+        Li[j]=i===j?Math.sqrt(Math.max(s,1e-6)):s/Lj[j]}}
+    return L}
+  const fwd=(L,b)=>{const n=L.length,x=new Float64Array(n);for(let i=0;i<n;i++){let s=b[i];for(let k=0;k<i;k++)s-=L[i][k]*x[k];x[i]=s/L[i][i]}return x};
+  const back=(L,b)=>{const n=L.length,x=new Float64Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=L[k][i]*x[k];x[i]=s/L[i][i]}return x};
+  function score(X,y,p,p0){const L=chol(X,p),a=fwd(L,y);let v=0;for(let i=0;i<y.length;i++)v-=a[i]*a[i]/2+Math.log(L[i][i]);
+    for(const k in p){const z=Math.log(p[k]/p0[k])/.5;v-=z*z/2}return v}
+  function fit(data,key,scale){ // data: [{t,tag,sys,dia}]
+    data=data.slice().sort((a,b)=>a.t-b.t).slice(-400);
+    const X=data.map(e=>pt(e.t,e.tag)),ys=data.map(e=>e[key]),mu=ys.reduce((a,b)=>a+b,0)/ys.length,y=ys.map(v=>v-mu);
+    const p0=prior(scale);let p={...p0};
+    if(data.length>=15){const Xs=X.slice(-180),yy=y.slice(-180);let best=score(Xs,yy,p,p0);
+      for(const f of [1.5,1.2])for(let r=0;r<3;r++){let moved=false;for(const k in p)for(const g of [f,1/f]){const q={...p,[k]:p[k]*g},s=score(Xs,yy,q,p0);if(s>best){best=s;p=q;moved=true}}if(!moved)break}}
+    const L=chol(X,p);return{X,mu,p,L,alpha:back(L,fwd(L,y))}}
+  function predict(m,t){const x=pt(t),k=m.X.map(q=>curve(x,q,m.p)),v=fwd(m.L,k);let mean=m.mu,s=curve(x,x,m.p);
+    for(let i=0;i<k.length;i++){mean+=k[i]*m.alpha[i];s-=v[i]*v[i]}
+    s=Math.max(s,.01);return{mean,sd:Math.sqrt(s),sdNew:Math.sqrt(s+m.p.ou**2+m.p.noise**2)}}
+  function average(m,ts){const G=ts.map(t=>pt(t)),n=G.length,k=m.X.map(q=>{let s=0;for(const g of G)s+=curve(g,q,m.p);return s/n}),v=fwd(m.L,k);
+    let kk=0;for(const a of G)for(const b of G)kk+=curve(a,b,m.p);kk/=n*n;let mean=m.mu;
+    for(let i=0;i<k.length;i++){mean+=k[i]*m.alpha[i];kk-=v[i]*v[i]}return{mean,sd:Math.sqrt(Math.max(kk,0))}}
+  function effect(m,tag){const k=m.X.map(q=>q.tag===tag?100:0),v=fwd(m.L,k);let mean=0,s=100;for(let i=0;i<k.length;i++){mean+=k[i]*m.alpha[i];s-=v[i]*v[i]}return{mean,sd:Math.sqrt(Math.max(s,0))}}
+  const phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q};
+  return{fit,predict,average,effect,phi,DAY}
+})();
+function wakeGrid(data,now,days,from,to){const first=Math.min(...data.map(e=>e.t)),out=[],n=Math.max(1,Math.min(days,Math.ceil((now-first)/GP.DAY)+1)),step=Math.max(1,Math.floor(n/10));
+  for(let i=0;i<n;i+=step)for(let h=from;h<to;h+=.5){const d=new Date(now);d.setDate(d.getDate()-i);d.setHours(Math.floor(h),h%1*60,0,0);out.push(+d)}return out}
+function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+// Zusatzmessung: ein Drittel zufällig, sonst Unsicherheit x Wahrscheinlichkeit hoher Werte
+function chooseExtra(day,cands,model,n,limit,seed){if(!cands.length)return null;const r=rng(seed);
+  if(r()<1/3||!model)return{h:cands[Math.floor(r()*cands.length)],kind:'zufall'};
+  let best=null;for(const h of cands){const d=new Date(day);d.setHours(Math.floor(h),h%1*60+45,0,0);const q=GP.predict(model,+d),high=n<20?1:.15+GP.phi((q.mean-limit)/q.sdNew),s=q.sd*high*(1+.1*r());if(!best||s>best.s)best={h,s,kind:'gezielt'}}
+  return{h:best.h,kind:best.kind}}
+</script>
+
+<script>
+'use strict';
+const KEY='blutdruck-v1',TAGS={'':'Kein besonderer',stress:'Stress',sport:'Sport',unwohl:'Unwohlsein',termin:'Nach Termin'},KINDS={fest:'Fest',gezielt:'Gezielt',zufall:'Zufällig',spontan:'Spontan'};
+const blank=()=>({v:1,entries:[],plan:{},set:{morning:7,evening:19,from:7,to:22,limit:135,shortcut:false},backup:0});
+let S=blank(),memOnly=false,tab='messen',msg='',cache=null;
+try{const r=localStorage.getItem(KEY);if(r)S=merge(JSON.parse(r))}catch(e){memOnly=true}
+function merge(o){const b=blank();return{...b,...o,set:{...b.set,...o.set}}}
+function save(){cache=null;try{localStorage.setItem(KEY,JSON.stringify(S));memOnly=false}catch(e){memOnly=true}}
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const clock=h=>pad(Math.floor(h))+':'+pad(Math.round(h%1*60));
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const localISO=t=>{const d=new Date(t);return dkey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const when=t=>new Date(t).toLocaleString('de-DE',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const past=()=>S.entries.filter(e=>e.t<=Date.now());
+function models(){const E=past();if(E.length<3)return null;if(!cache)cache={sys:GP.fit(E,'sys',1),dia:GP.fit(E,'dia',.65),n:E.length};return cache}
+
+const LEN=1.5;
+function planDay(off){const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()+off);const k=dkey(day),st=S.set;
+  if(!S.plan[k]){const now=new Date(),min=off?0:now.getHours()+now.getMinutes()/60,c=[];
+    for(let h=st.from;h+LEN<=st.to;h+=.5)if(h>=min&&Math.abs(h-st.morning)>=2&&Math.abs(h-st.evening)>=2)c.push(h);
+    const m=models();S.plan[k]={x:chooseExtra(day,c,m&&m.sys,past().length,st.limit,k)};
+    const old=Object.keys(S.plan).sort();while(old.length>60)delete S.plan[old.shift()];
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+  const x=S.plan[k].x,at=h=>{const d=new Date(day);d.setHours(Math.floor(h),h%1*60,0,0);return+d};
+  return[{h:st.morning,kind:'fest'},{h:st.evening,kind:'fest'},...(x?[x]:[])].map(s=>({kind:s.kind,start:at(s.h),end:at(s.h)+LEN*36e5})).sort((a,b)=>a.start-b.start)}
+const done=s=>S.entries.some(e=>e.t>=s.start-9e5&&e.t<=s.end);
+const upcoming=()=>[...planDay(0),...planDay(1)].filter(s=>s.end>Date.now()&&!done(s));
+const kindAt=t=>{const d=new Date(t);if(dkey(d)!==dkey(new Date()))return'spontan';const s=planDay(0).find(s=>t>=s.start-9e5&&t<=s.end);return s?s.kind:'spontan'};
+const slotText=s=>{const d=new Date(s.start),e=new Date(s.end);return(dkey(d)===dkey(new Date())?'Heute':'Morgen')+', '+clock(d.getHours()+d.getMinutes()/60)+'–'+clock(e.getHours()+e.getMinutes()/60)+' Uhr'};
+
+function summary(){const m=models();if(!m)return null;const E=past(),g=wakeGrid(E,Date.now(),30,S.set.from,S.set.to),a=GP.average(m.sys,g),b=GP.average(m.dia,g);
+  const since=Date.now()-30*GP.DAY,rnd=E.filter(e=>e.kind==='zufall'&&e.t>since);let mixed=false;
+  const fx=Object.keys(TAGS).filter(t=>t&&E.some(e=>e.tag===t)).map(t=>({t,n:E.filter(e=>e.tag===t).length,...GP.effect(m.sys,t),d:GP.effect(m.dia,t).mean}));
+  if(rnd.length>=10){mixed=true;for(const f of fx){const p=rnd.filter(e=>e.tag===f.t).length/rnd.length;a.mean+=p*f.mean;b.mean+=p*f.d}}
+  const w=E.filter(e=>e.kind==='fest'&&e.t>Date.now()-7*GP.DAY),av=k=>w.reduce((s,e)=>s+e[k],0)/w.length;
+  return{a,b,mixed,fx,rnd:rnd.length,fixed:w.length?{n:w.length,sys:av('sys'),dia:av('dia')}:null}}
+
+function frame(x0,x1,lo,hi,xt,xl){const W=340,H=210,X=v=>34+(v-x0)/(x1-x0)*(W-42),Y=v=>H-24-(v-lo)/(hi-lo)*(H-34);let s='';
+  for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20)s+=`<line x1="34" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  xt.forEach((v,i)=>s+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${xl[i]}</text>`);return{W,H,X,Y,s}}
+const range=vals=>[Math.floor((Math.min(...vals)-6)/10)*10,Math.ceil((Math.max(...vals)+6)/10)*10];
+function dayChart(){const m=models(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY),hs=[];for(let h=S.set.from;h<=S.set.to;h+=.5)hs.push(h);
+  const at=h=>{const d=new Date();d.setHours(Math.floor(h),h%1*60,0,0);return+d},c={};for(const k of['sys','dia'])c[k]=hs.map(h=>GP.predict(m[k],at(h)));
+  const vals=E.flatMap(e=>[e.sys,e.dia]).concat(...['sys','dia'].map(k=>c[k].flatMap(q=>[q.mean-2*q.sd,q.mean+2*q.sd]))),[lo,hi]=range(vals),x0=S.set.from,x1=S.set.to,tk=[];for(let h=Math.ceil(x0/3)*3;h<=x1;h+=3)tk.push(h);
+  const f=frame(x0,x1,lo,hi,tk,tk.map(h=>h+' Uhr'));let s=f.s;
+  for(const k of['sys','dia']){const u=hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean+2*c[k][i].sd)),l=hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean-2*c[k][i].sd)).reverse();
+    s+=`<polygon points="${u.concat(l).join(' ')}" fill="var(--${k})" opacity=".16"/><polyline points="${hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean)).join(' ')}" fill="none" stroke="var(--${k})" stroke-width="2.5"/>`;
+    for(const e of E){const d=new Date(e.t),h=d.getHours()+d.getMinutes()/60;if(h>=x0&&h<=x1)s+=`<circle cx="${f.X(h)}" cy="${f.Y(e[k])}" r="2.5" fill="var(--${k})" opacity=".55"/>`}}
+  return`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="Geschätzter Tagesverlauf von oberem und unterem Wert">${s}</svg>`}
+function histChart(){const E=past().filter(e=>e.t>Date.now()-60*GP.DAY).sort((a,b)=>a.t-b.t);if(!E.length)return'';const x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),tk=[.12,.5,.88].map(q=>x0+q*(x1-x0));
+  const f=frame(x0,x1,lo,hi,tk,tk.map(t=>new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})));let s=f.s;
+  for(const e of E)s+=`<line x1="${f.X(e.t)}" x2="${f.X(e.t)}" y1="${f.Y(e.sys)}" y2="${f.Y(e.dia)}" stroke="var(--line)"/><circle cx="${f.X(e.t)}" cy="${f.Y(e.sys)}" r="3" fill="var(--sys)"/><circle cx="${f.X(e.t)}" cy="${f.Y(e.dia)}" r="3" fill="var(--dia)"/>`;
+  return`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="Messwerte der letzten 60 Tage">${s}</svg>`}
+const KEYL='<div class="key"><span><i style="background:var(--sys)"></i>Oberer Wert</span><span><i style="background:var(--dia)"></i>Unterer Wert</span></div>';
+
+const V={
+messen(){const up=upcoming(),n=up[0],open=n&&n.start<=Date.now();
+  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  return`<h1>Messen</h1>${memOnly?'<div class="warn">Hier kann nichts dauerhaft gespeichert werden. Diese Ansicht ist nur zum Ausprobieren.</div>':!standalone?'<div class="warn">Bitte zuerst in Safari „Teilen“ → „Zum Home-Bildschirm“ wählen und die App von dort öffnen. Safari und die abgelegte App speichern getrennt.</div>':''}${msg}
+  <section class="card"><h2>${open?'Jetzt messen':'Nächste Messung'}</h2>${n?`<p class="big" style="font-size:22px">${slotText(n)}</p><p class="mute">${KINDS[n.kind]}${up[1]?' · danach '+slotText(up[1]):''}</p>`:''}
+  ${S.set.shortcut?'<button data-a="shortcut">Zeiten an Kurzbefehl übergeben</button>':''}</section>
+  <form class="card" id="f" style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px"><div class="three">
+  <label>Oberer<input name="sys" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Unterer<input name="dia" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Puls<input name="pulse" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label></div>
+  <label>Anlass<select name="tag">${Object.entries(TAGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+  <label>Zeitpunkt<input type="datetime-local" name="t" value="${localISO(Date.now())}"></label>
+  <label>Notiz<input name="note" maxlength="200" autocomplete="off"></label><button class="main">Speichern</button></form>`},
+verlauf(){const E=S.entries.slice().sort((a,b)=>b.t-a.t);return`<h1>Verlauf</h1>${E.length?`<section class="card"><h2>Letzte 60 Tage</h2>${KEYL}${histChart()}</section><section class="card"><h2>Messungen</h2>${E.slice(0,100).map(e=>`<div class="row"><div><b>${e.sys}/${e.dia}</b>${e.pulse?` · Puls ${e.pulse}`:''}<div class="mute">${when(e.t)} · ${KINDS[e.kind]||'Spontan'}${e.tag?' · '+(TAGS[e.tag]||''):''}${e.note?'<br>'+esc(e.note):''}</div></div><button class="noprint" data-del="${esc(e.id)}">Löschen</button></div>`).join('')}${E.length>100?'<p class="mute">Ältere Messungen stehen im CSV-Export.</p>':''}</section>`:'<section class="card"><p>Noch keine Messungen.</p></section>'}`},
+auswertung(){const s=summary();if(!s)return'<h1>Auswertung</h1><section class="card"><p>Ab drei Messungen erscheint hier eine erste Schätzung. Aussagekräftig wird sie nach etwa zwei bis drei Wochen.</p></section>';
+  const r=Math.round,n=past().length;return`<h1>Auswertung</h1>${n<20?`<div class="warn">Erst ${n} Messungen: Die Schätzung ist noch sehr unsicher.</div>`:''}
+  <section class="card"><h2>Gewichteter Mittelwert, 30 Tage</h2><p class="big">${r(s.a.mean)}/${r(s.b.mean)}</p><p class="mute">Unsicherheit etwa ±${r(2*s.a.sd)}/${r(2*s.b.sd)} mmHg. Gilt für ${S.set.from}–${S.set.to} Uhr und nur für Situationen, in denen du misst. ${s.mixed?'Anlässe sind so eingerechnet, wie oft sie bei zufälligen Messungen vorkamen.':`Ohne Anlässe gerechnet. Ab 10 zufälligen Messungen werden sie eingerechnet (bisher ${s.rnd}).`}</p></section>
+  <section class="card"><h2>Für die Arztpraxis</h2>${s.fixed?`<p class="big">${r(s.fixed.sys)}/${r(s.fixed.dia)}</p><p class="mute">Einfacher Mittelwert aus ${s.fixed.n} festen Morgen- und Abendmessungen der letzten 7 Tage.</p>`:'<p class="mute">In den letzten 7 Tagen gab es keine festen Messungen.</p>'}</section>
+  <section class="card"><h2>Geschätzter Tagesverlauf</h2>${KEYL}${dayChart()}<p class="mute">Linie: Schätzung. Fläche: Unsicherheit. Punkte: Messungen der letzten 30 Tage.</p></section>
+  ${s.fx.length?`<section class="card"><h2>Einfluss der Anlässe</h2>${s.fx.map(f=>`<div class="row"><span>${TAGS[f.t]} <span class="mute">(${f.n})</span></span><b>${f.mean>=0?'+':'−'}${Math.abs(r(f.mean))} ± ${r(2*f.sd)}</b></div>`).join('')}<p class="mute">Oberer Wert in mmHg. Zusammenhang, kein Beweis für eine Ursache.</p></section>`:''}
+  <p class="mute">Schätzung aus deinen eigenen Daten, keine Diagnose.</p>`},
+mehr(){const o=S.set,opt=(a,b,v)=>{let s='';for(let h=a;h<=b;h++)s+=`<option value="${h}"${h===v?' selected':''}>${h}:00 Uhr</option>`;return s};return`<h1>Mehr</h1>${msg}
+  <section class="card"><h2>Daten sichern</h2><p class="mute">Deine Werte liegen nur auf diesem iPhone. ${S.backup?'Letztes Backup: '+when(S.backup)+'.':'Es gibt noch kein Backup.'}</p><div class="btns"><button data-a="json">Backup</button><button data-a="restore">Backup laden</button><button data-a="csv">CSV</button><button data-a="print">Arztbericht drucken</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>
+  <section class="card" id="set"><h2>Messplan</h2><label>Feste Messung morgens<select data-s="morning">${opt(5,11,o.morning)}</select></label><label>Feste Messung abends<select data-s="evening">${opt(16,21,o.evening)}</select></label><label>Messen frühestens ab<select data-s="from">${opt(5,10,o.from)}</select></label><label>Messen spätestens bis<select data-s="to">${opt(20,23,o.to)}</select></label><label>Hohe Werte ab (oberer Wert)<input data-s="limit" inputmode="numeric" value="${o.limit}"></label><p class="mute">Dazu kommt höchstens eine gezielte oder zufällige Messung am Tag. Änderungen gelten ab sofort.</p><label><input type="checkbox" data-s="shortcut"${o.shortcut?' checked':''}>Kurzbefehl „Blutdruck planen“ verwenden</label></section>
+  <section class="card"><h2>Richtig messen</h2><p>5 Minuten ruhig sitzen, Rücken angelehnt, Arm auf Herzhöhe, nicht sprechen. Nach 1–2 Minuten ein zweites Mal messen und beide Werte eintragen.</p></section>`}
+};
+function report(){const s=summary(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY).sort((a,b)=>a.t-b.t),r=Math.round;return`<div class="noprint btns" style="margin-bottom:14px"><button data-t="mehr">Zurück</button><button data-a="doprint">Drucken / PDF</button></div><h1>Blutdruck, letzte 30 Tage</h1><p>Stand ${new Date().toLocaleDateString('de-DE')}, ${E.length} Messungen zu Hause</p>${s?`<p><b>Feste Messungen, 7 Tage:</b> ${s.fixed?r(s.fixed.sys)+'/'+r(s.fixed.dia)+' mmHg (n = '+s.fixed.n+')':'keine'}<br><b>Modellschätzung, 30 Tage:</b> ${r(s.a.mean)}/${r(s.b.mean)} mmHg (±${r(2*s.a.sd)}/${r(2*s.b.sd)})</p>`:''}<section class="card">${KEYL}${histChart()}</section><section class="card">${E.map(e=>`<div class="row"><span>${when(e.t)}</span><span class="mute">${e.tag?TAGS[e.tag]:''}</span><b>${e.sys}/${e.dia}${e.pulse?' · '+e.pulse:''}</b></div>`).join('')}</section>`}
+V.bericht=report;
+function draw(){$('#app').innerHTML=V[tab]();$('#nav').innerHTML=[['messen','Messen'],['verlauf','Verlauf'],['auswertung','Auswertung'],['mehr','Mehr']].map(([k,v])=>`<button data-t="${k}"${k===tab?' aria-current="page"':''}>${v}</button>`).join('')}
+async function give(name,text,type){const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return true}catch(e){return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return true}
+const box=(t,w)=>`<div class="${w?'warn':'card'}" role="status" style="${w?'':'background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px'}">${t}</div>`;
+document.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target),num=k=>/^\d+$/.test((d.get(k)||'').trim())?+d.get(k):NaN,sys=num('sys'),dia=num('dia'),pr=(d.get('pulse')||'').trim(),pulse=pr?num('pulse'):null,t=+new Date(d.get('t'));
+  const bad=!(sys>=60&&sys<=280&&dia>=30&&dia<=180&&sys>dia)?'Bitte prüfe die Werte: Der obere muss größer sein als der untere.':pr&&!(pulse>=25&&pulse<=240)?'Bitte prüfe den Puls.':!t||t>Date.now()+6e4?'Bitte prüfe den Zeitpunkt.':'';
+  if(bad){alert(bad);return}
+  S.entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,sys,dia,pulse,tag:d.get('tag'),note:d.get('note').trim(),kind:kindAt(t)});save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  msg=sys>=180||dia>=110?box('<b>Sehr hoher Wert.</b> Setz dich ruhig hin und miss nach ein paar Minuten noch einmal. Bei Brustschmerz, Atemnot, Lähmung, Seh- oder Sprachstörung oder starkem Kopfschmerz sofort <b>112</b> anrufen. Bleibt der Wert ohne Beschwerden so hoch, noch heute ärztlich abklären, außerhalb der Sprechzeiten unter <b>116117</b>.',1):box(`Gespeichert: <b>${sys}/${dia}</b>. Am besten nach 1–2 Minuten noch einmal messen.`);draw();scrollTo(0,0);msg=''});
+document.addEventListener('change',async e=>{const k=e.target.dataset.s;if(k){let v=k==='shortcut'?e.target.checked:+e.target.value;if(k==='limit'&&!(v>=100&&v<=200)){alert('Bitte einen Wert zwischen 100 und 200 eingeben.');draw();return}S.set[k]=v;for(const d of[0,1]){const x=new Date();x.setDate(x.getDate()+d);delete S.plan[dkey(x)]}save();return}
+  if(e.target.id==='file'&&e.target.files[0]){try{const o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.entries)||!o.entries.every(x=>x.id&&[x.t,x.sys,x.dia].every(Number.isFinite)))throw 0;
+    const have=new Set(S.entries.map(x=>x.id)),add=o.entries.filter(x=>!have.has(x.id)).map(x=>({id:String(x.id),t:x.t,sys:x.sys,dia:x.dia,pulse:Number.isFinite(x.pulse)?x.pulse:null,tag:x.tag in TAGS?x.tag:'',kind:x.kind in KINDS?x.kind:'spontan',note:String(x.note||'')}));S.entries.push(...add);save();msg=box(add.length+' Messungen geladen.')}catch(x){msg=box('Das ist kein gültiges Backup dieser App.',1)}draw();msg=''}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const{t,a,del}=b.dataset;
+  if(t){tab=t;draw();scrollTo(0,0)}
+  if(del&&confirm('Diese Messung löschen?')){S.entries=S.entries.filter(x=>x.id!==del);save();draw()}
+  if(a==='json'&&await give('Blutdruck-Backup-'+dkey(new Date())+'.json',JSON.stringify(S),'application/json')){S.backup=Date.now();save();draw()}
+  if(a==='csv'){const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};give('Blutdruck-'+dkey(new Date())+'.csv','\ufeffZeit;Oberer;Unterer;Puls;Anlass;Art;Notiz\r\n'+S.entries.slice().sort((x,y)=>x.t-y.t).map(x=>[localISO(x.t).replace('T',' '),x.sys,x.dia,x.pulse||'',x.tag?TAGS[x.tag]:'',KINDS[x.kind],q(x.note||'')].join(';')).join('\r\n'),'text/csv')}
+  if(a==='restore')$('#file').click();
+  if(a==='print'){tab='bericht';draw();scrollTo(0,0)}
+  if(a==='doprint')window.print();
+  if(a==='shortcut')location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Blutdruck planen')+'&input=text&text='+encodeURIComponent(JSON.stringify(upcoming().map(s=>({start:localISO(s.start),ende:localISO(s.end),art:s.kind}))))});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='messen'){const f=$('#f');if(f&&!f.sys.value&&!f.dia.value&&!f.note.value)draw()}});
+draw();
+if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
