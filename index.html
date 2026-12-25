@@ -129,9 +129,12 @@ function frame(x0,x1,lo,hi,xt,xl){const W=340,H=210,X=v=>34+(v-x0)/(x1-x0)*(W-42
   for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20)s+=`<line x1="34" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   xt.forEach((v,i)=>s+=`<text x="${X(v)}" y="${H-6}" text-anchor="middle">${xl[i]}</text>`);return{W,H,X,Y,s}}
 const range=vals=>[Math.floor((Math.min(...vals)-6)/10)*10,Math.ceil((Math.max(...vals)+6)/10)*10];
-function dayChart(){const m=models(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY),hs=[];for(let h=S.set.from;h<=S.set.to;h+=.5)hs.push(h);
+function dayData(){const m=models(),E=past().filter(e=>e.t>Date.now()-30*GP.DAY),hs=[];for(let h=S.set.from;h<=S.set.to;h+=.5)hs.push(h);
   const at=h=>{const d=new Date();d.setHours(Math.floor(h),h%1*60,0,0);return+d},c={};for(const k of['sys','dia'])c[k]=hs.map(h=>GP.predict(m[k],at(h)));
-  const vals=E.flatMap(e=>[e.sys,e.dia]).concat(...['sys','dia'].map(k=>c[k].flatMap(q=>[q.mean-2*q.sd,q.mean+2*q.sd]))),[lo,hi]=range(vals),x0=S.set.from,x1=S.set.to,tk=[];for(let h=Math.ceil(x0/3)*3;h<=x1;h+=3)tk.push(h);
+  const vals=E.flatMap(e=>[e.sys,e.dia]).concat(...['sys','dia'].map(k=>c[k].flatMap(q=>[q.mean-2*q.sd,q.mean+2*q.sd]))),x0=S.set.from,x1=S.set.to,tk=[];for(let h=Math.ceil(x0/3)*3;h<=x1;h+=3)tk.push(h);
+  return{E,hs,c,lohi:range(vals),x0,x1,tk}}
+const DAYNOTE='Linie: Schätzung ohne besonderen Anlass. Fläche: Unsicherheit. Punkte: Messungen der letzten 30 Tage.';
+function dayChart(){const{E,hs,c,lohi:[lo,hi],x0,x1,tk}=dayData();
   const f=frame(x0,x1,lo,hi,tk,tk.map(h=>h+' Uhr'));let s=f.s;
   for(const k of['sys','dia']){const u=hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean+2*c[k][i].sd)),l=hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean-2*c[k][i].sd)).reverse();
     s+=`<polygon points="${u.concat(l).join(' ')}" fill="var(--${k})" opacity=".16"/><polyline points="${hs.map((h,i)=>f.X(h)+','+f.Y(c[k][i].mean)).join(' ')}" fill="none" stroke="var(--${k})" stroke-width="2.5"/>`;
@@ -159,7 +162,7 @@ auswertung(){const s=summary();if(!s)return'<h1>Auswertung</h1><section class="c
   const r=Math.round,n=past().length;return`<h1>Auswertung</h1>${n<20?`<div class="warn">Erst ${n} Messungen: Die Schätzung ist noch sehr unsicher.</div>`:''}
   <section class="card"><h2>Gewichteter Mittelwert, 30 Tage</h2><p class="big">${r(s.a.mean)}/${r(s.b.mean)}</p><p class="mute">Unsicherheit etwa ±${r(2*s.a.sd)}/${r(2*s.b.sd)} mmHg. Gilt für ${S.set.from}–${S.set.to} Uhr und nur für Situationen, in denen du misst. ${s.mixed?'Anlässe sind so eingerechnet, wie oft sie bei zufälligen Messungen vorkamen.':`Ohne Anlässe gerechnet. Ab 10 zufälligen Messungen werden sie eingerechnet (bisher ${s.rnd}).`}</p></section>
   <section class="card"><h2>Für die Arztpraxis</h2>${s.fixed?`<p class="big">${r(s.fixed.sys)}/${r(s.fixed.dia)}</p><p class="mute">Einfacher Mittelwert aus ${s.fixed.n} festen Morgen- und Abendmessungen der letzten 7 Tage.</p>`:'<p class="mute">In den letzten 7 Tagen gab es keine festen Messungen.</p>'}</section>
-  <section class="card"><h2>Geschätzter Tagesverlauf</h2>${KEYL}${dayChart()}<p class="mute">Linie: Schätzung. Fläche: Unsicherheit. Punkte: Messungen der letzten 30 Tage.</p></section>
+  <section class="card"><h2>Geschätzter Tagesverlauf</h2>${KEYL}${dayChart()}<p class="mute">${DAYNOTE}</p></section>
   ${s.fx.length?`<section class="card"><h2>Einfluss der Anlässe</h2>${s.fx.map(f=>`<div class="row"><span>${TAGS[f.t]} <span class="mute">(${f.n})</span></span><b>${f.mean>=0?'+':'−'}${Math.abs(r(f.mean))} ± ${r(2*f.sd)}</b></div>`).join('')}<p class="mute">Oberer Wert in mmHg. Zusammenhang, kein Beweis für eine Ursache.</p></section>`:''}
   <p class="mute">Schätzung aus deinen eigenen Daten, keine Diagnose.</p>`},
 mehr(){const o=S.set,opt=(a,b,v)=>{let s='';for(let h=a;h<=b;h++)s+=`<option value="${h}"${h===v?' selected':''}>${h}:00 Uhr</option>`;return s};return`<h1>Mehr</h1>${msg}
@@ -173,7 +176,7 @@ function reportData(){const E=past().filter(e=>e.t>Date.now()-RDAYS*GP.DAY).sort
   L.push(['Feste Messungen, 7 Tage',s&&s.fixed?`${r(s.fixed.sys)}/${r(s.fixed.dia)} mmHg (${s.fixed.n} Messungen morgens und abends)`:'keine']);
   if(s)L.push(['Modellschätzung, 30 Tage',`${r(s.a.mean)}/${r(s.b.mean)} mmHg (Unsicherheit ±${r(2*s.a.sd)}/${r(2*s.b.sd)})`]);
   return{E,L,sub:`Letzte ${RDAYS} Tage, Stand ${new Date().toLocaleDateString('de-DE')}. Selbst gemessen.`}}
-function report(){const{E,L,sub}=reportData();return`<div class="btns" style="margin-bottom:14px"><button data-t="mehr">Zurück</button><button data-a="doprint">PDF teilen oder drucken</button></div><h1>Blutdruckbericht</h1><p>${sub}</p><section class="card">${L.map(([a,b])=>`<p><b>${a}</b><br>${b}</p>`).join('')}</section><section class="card">${KEYL}${histChart(RDAYS)}</section><section class="card">${E.map(e=>`<div class="row"><span>${when(e.t)}</span><span class="mute">${e.tag?TAGS[e.tag]:''}</span><b>${e.sys}/${e.dia}${e.pulse?' · '+e.pulse:''}</b></div>`).join('')}</section>`}
+function report(){const{E,L,sub}=reportData();return`<div class="btns" style="margin-bottom:14px"><button data-t="mehr">Zurück</button><button data-a="doprint">PDF teilen oder drucken</button></div><h1>Blutdruckbericht</h1><p>${sub}</p><section class="card">${L.map(([a,b])=>`<p><b>${a}</b><br>${b}</p>`).join('')}</section><section class="card"><h2>Verlauf, letzte ${RDAYS} Tage</h2>${KEYL}${histChart(RDAYS)}</section>${models()?`<section class="card"><h2>Geschätzter Verlauf über den Tag</h2>${KEYL}${dayChart()}<p class="mute">${DAYNOTE}</p></section>`:''}<section class="card">${E.map(e=>`<div class="row"><span>${when(e.t)}</span><span class="mute">${e.tag?TAGS[e.tag]:''}</span><b>${e.sys}/${e.dia}${e.pulse?' · '+e.pulse:''}</b></div>`).join('')}</section>`}
 // Kleiner PDF-Schreiber (A4, Helvetica), damit der Bericht ohne Druckbefehl und offline entsteht
 function makePDF(){const{E,L,sub}=reportData(),pages=[];let c='';
   const T=(x,y,t,z=10,b=0,g='.1')=>c+=`BT ${g} g /F${b?2:1} ${z} Tf ${x} ${y.toFixed(1)} Td (${String(t).replace(/[\\()]/g,'\\$&')}) Tj ET\n`;
@@ -181,12 +184,20 @@ function makePDF(){const{E,L,sub}=reportData(),pages=[];let c='';
   const SYS='.72 .26 .23',DIA='.18 .43 .69',dot=(x,y,col)=>c+=`${col} RG 1 J 4.5 w ${x.toFixed(1)} ${y.toFixed(1)} m ${x.toFixed(1)} ${y.toFixed(1)} l S 0 J\n`;
   T(50,785,'Blutdruckbericht',20,1);T(50,767,sub,10,0,'.35');T(330,785,'Name:',10,0,'.35');line(362,783,545,783,'.5');
   let y=738;for(const[a,b]of L){T(50,y,a,10,1);T(195,y,b);y-=16}
-  if(E.length){const top=y-22,bot=top-170,x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),X=t=>78+(t-x0)/(x1-x0)*462,Y=v=>bot+(v-lo)/(hi-lo)*(top-bot);
-    dot(80,top+13,SYS);T(87,top+9.5,'Oberer Wert (mmHg)',9);dot(195,top+13,DIA);T(202,top+9.5,'Unterer Wert (mmHg)',9);
+  if(E.length){T(50,y-10,`Verlauf, letzte ${RDAYS} Tage`,10,1);const key=y=>{dot(330,y+3.5,SYS);T(337,y,'Oberer Wert (mmHg)',9);dot(440,y+3.5,DIA);T(447,y,'Unterer Wert (mmHg)',9)};key(y-10);const top=y-22,bot=top-125,x1=Date.now(),x0=Math.min(E[0].t,x1-6*GP.DAY)-GP.DAY/4,[lo,hi]=range(E.flatMap(e=>[e.sys,e.dia])),X=t=>78+(t-x0)/(x1-x0)*462,Y=v=>bot+(v-lo)/(hi-lo)*(top-bot);
     for(let v=Math.ceil(lo/20)*20;v<=hi;v+=20){line(75,Y(v),545,Y(v));T(52,Y(v)-3,v,9,0,'.35')}
     for(const q of[.04,.35,.65,.93]){const t=x0+q*(x1-x0);T(X(t)-12,bot-14,new Date(t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}),9,0,'.35')}
     for(const e of E){line(X(e.t),Y(e.sys),X(e.t),Y(e.dia));dot(X(e.t),Y(e.sys),SYS);dot(X(e.t),Y(e.dia),DIA)}
-    y=bot-42;const head=()=>{[[50,'Datum und Uhrzeit'],[195,'Oberer/Unterer'],[300,'Puls'],[355,'Anlass'],[460,'Art']].forEach(([x,t])=>T(x,y,t,10,1));line(50,y-5,545,y-5,'.4');y-=19};head();
+    y=bot-30;
+    if(models()){const D=dayData(),[l,u]=D.lohi,t=y-22,b=t-125,X2=h=>78+(h-D.x0)/(D.x1-D.x0)*462,Y2=v=>b+(v-l)/(u-l)*(t-b),P=(h,v)=>X2(h).toFixed(1)+' '+Y2(v).toFixed(1);
+      T(50,y-10,'Geschätzter Verlauf über den Tag',10,1);key(y-10);
+      for(const[k,g]of[['sys','.97 .87 .86'],['dia','.86 .91 .97']]){const q=D.c[k];c+=g+' rg '+[...D.hs.map((h,i)=>P(h,q[i].mean+2*q[i].sd)),...D.hs.map((h,i)=>P(h,q[i].mean-2*q[i].sd)).reverse()].map((s,i)=>s+(i?' l':' m')).join(' ')+' h f\n'}
+      for(let v=Math.ceil(l/20)*20;v<=u;v+=20){line(75,Y2(v),545,Y2(v));T(52,Y2(v)-3,v,9,0,'.35')}
+      for(const h of D.tk)T(Math.min(X2(h)-13,520),b-14,h+' Uhr',9,0,'.35');
+      for(const[k,g]of[['sys',SYS],['dia',DIA]]){c+=g+' RG 1.6 w '+D.hs.map((h,i)=>P(h,D.c[k][i].mean)+(i?' l':' m')).join(' ')+' S\n';
+        for(const e of D.E){const d=new Date(e.t),h=d.getHours()+d.getMinutes()/60;if(h>=D.x0&&h<=D.x1)dot(X2(h),Y2(e[k]),g)}}
+      T(50,b-27,DAYNOTE,8,0,'.35');y=b-32}
+    y-=16;const head=()=>{[[50,'Datum und Uhrzeit'],[195,'Oberer/Unterer'],[300,'Puls'],[355,'Anlass'],[460,'Art']].forEach(([x,t])=>T(x,y,t,10,1));line(50,y-5,545,y-5,'.4');y-=19};head();
     for(const e of E){if(y<60){pages.push(c);c='';y=785;head()}
       T(50,y,new Date(e.t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}));T(195,y,e.sys+'/'+e.dia,10,1);T(300,y,e.pulse||'–');T(355,y,e.tag?TAGS[e.tag]:'');T(460,y,KINDS[e.kind]);line(50,y-5,545,y-5,'.9');y-=16}}
   pages.push(c);const N=pages.length,O=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${N}/Kids[${pages.map((_,i)=>5+2*i+' 0 R').join(' ')}]>>`,...['Helvetica','Helvetica-Bold'].map(f=>`<</Type/Font/Subtype/Type1/BaseFont/${f}/Encoding/WinAnsiEncoding>>`)];
