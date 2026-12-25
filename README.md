@@ -11,9 +11,20 @@ Blutdruck-Tracker als Web-App fürs iPhone. Läuft offline, alle Messwerte bleib
 - Messplan: zwei feste Messungen am Tag und höchstens eine gezielte oder zufällige
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
-- Erinnerungen über die Kurzbefehle-App, nur im Heim-WLAN und außerhalb von Terminen
+- Erinnerungen über die Kurzbefehle-App, nur im Heim-WLAN und außerhalb von Terminen (**nur iPhone und iPad**)
 
-## Installation
+## iPhone und Android
+
+Die App ist fürs iPhone gebaut. Als Web-App läuft sie auch in Chrome auf Android, dort aber ohne Erinnerungen. Auf einem Android-Gerät ist sie nicht getestet.
+
+| Funktion | iPhone, iPad | Android |
+| --- | --- | --- |
+| Messen, Verlauf, Auswertung, Messplan | ja | ja |
+| Offline-Nutzung | ja | ja |
+| Backup, CSV, Arztbericht als PDF | ja | ja |
+| Erinnerungen über Kurzbefehle, mit WLAN- und Kalenderprüfung | ja | **nein** |
+
+## Installation (iPhone)
 
 1. Die Adresse der App (GitHub Pages dieses Repositorys) in Safari öffnen.
 2. „Teilen“ → „Zum Home-Bildschirm“ wählen.
@@ -23,7 +34,7 @@ Blutdruck-Tracker als Web-App fürs iPhone. Läuft offline, alle Messwerte bleib
 
 ## Daten
 
-Die Messwerte liegen nur im Speicher der App auf dem iPhone. Wird die App gelöscht, sind sie weg. Deshalb unter „Mehr“ regelmäßig ein Backup sichern.
+Die Messwerte liegen nur im Speicher der App auf deinem Gerät. Wird die App gelöscht, sind sie weg. Deshalb unter „Mehr“ regelmäßig ein Backup sichern.
 
 Backups, CSV-Dateien und Berichte gehören nicht in dieses öffentliche Repository.
 
@@ -36,6 +47,8 @@ Unter „Mehr“ → „Backup oder CSV laden“. Eine Zeile je Messung: Datum u
 ```
 
 ## Erinnerungen mit Kurzbefehlen
+
+**Nur iPhone und iPad.** Dieser Teil nutzt Apples Kurzbefehle-App, die es auf Android nicht gibt.
 
 Die Web-App kann selbst keine Erinnerungen auslösen. Sie übergibt deshalb eine Liste erlaubter Stunden an einen Kurzbefehl. Ein zweiter Kurzbefehl prüft zu festen Uhrzeiten, ob eine Messung ansteht.
 
