@@ -11,6 +11,10 @@ Blutdruck-Tracker als Web-App. Läuft offline, alle Messwerte bleiben lokal auf 
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
 
+## Die Giraffe
+
+Giraffen haben von Natur aus einen sehr hohen Blutdruck, etwa doppelt so hoch wie Menschen. Deshalb begleitet eine Giraffe die App. Nach jeder gespeicherten Messung hebt sie zufrieden den Kopf, und sie ruht, wenn länger als drei Tage nicht gemessen wurde. Auf die Höhe der Werte reagiert sie bewusst nicht.
+
 ## Installation
 
 1. Die Adresse der App (GitHub Pages dieses Repositorys) im Browser öffnen.
