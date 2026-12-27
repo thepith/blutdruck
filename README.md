@@ -8,6 +8,7 @@ Blutdruck-Tracker als Web-App. Läuft offline, alle Messwerte bleiben lokal auf 
 
 - Oberer und unterer Wert, Puls und Notiz erfassen
 - Verlauf, geschätzter Tagesverlauf und Langzeittrend mit Unsicherheit
+- Gleitender 7-Tage-Mittelwert der Morgen- und Abendmessungen
 - Arztbericht als PDF
 - Backup (JSON) sowie Import und Export als CSV
 
@@ -43,9 +44,32 @@ Das bleibt jedem selbst überlassen. Je regelmäßiger und je besser über den T
 
 Die App erinnert nicht selbst. Wer möchte, legt sich dafür eine tägliche Erinnerung in einer Wecker-, Kalender- oder Erinnerungs-App an. Vorgaben einer Arztpraxis gehen vor.
 
+## 7-Tage-Mittel und Leitlinie
+
+Aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr) berechnet die App einen gleitenden Mittelwert:
+
+1. Für jeden Tag wird ein Mittelwert der Morgenwerte und einer der Abendwerte gebildet.
+2. Diese Mittelwerte werden über die jeweils letzten 7 Kalendertage gemittelt, alle mit gleichem Gewicht.
+
+Der heutige Tag zählt erst, wenn auch abends gemessen wurde. Die Kurve wird nur gezeichnet, wo mindestens 3 der 7 Tage Werte haben.
+
+**Das sagt die Leitlinie:** Die [Nationale VersorgungsLeitlinie Hypertonie, Kurzfassung](https://www.leitlinien.de/themen/hypertonie/pdf/hypertonie-vers1-0-kurz.pdf) (Version 1.0, 2023, Tabelle 4 auf S. 8 und Tabelle 8 auf S. 14) sieht für die Heimmessung 7 Tage mit je zwei Messungen morgens und abends vor, im Abstand von 1 bis 2 Minuten. Das Ergebnis ist der Mittelwert aller Messwerte. Als erhöht gilt er ab 135/85 mmHg.
+
+**So weicht die App davon ab:**
+
+| | Leitlinie | App |
+| --- | --- | --- |
+| Berechnung | Mittelwert aller Messwerte | erst je Morgen und Abend, dann über 7 Tage |
+| Messungen | je zwei morgens und abends | beliebig viele, auch nur eine |
+| Lücken | nicht vorgesehen | erlaubt, die Zahl der vorhandenen Werte wird angezeigt |
+| Zeitraum | eine Messreihe über 7 Tage | gleitend, für jeden Tag neu |
+| Uhrzeiten | morgens und abends | 5 bis 10 und 18 bis 23 Uhr |
+
+Bei genau zwei Messungen morgens und abends an allen 7 Tagen liefern beide Wege dasselbe Ergebnis. Fehlen Messungen oder sind es unterschiedlich viele, können sie sich unterscheiden. Ob die Zahl der Messungen der Leitlinie entspricht, zeigt die App an.
+
 ## Wie gerechnet wird
 
-Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck) und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen der letzten Zeit und gilt für 7 bis 22 Uhr. Zum Vergleich zeigt die App den einfachen Mittelwert der letzten 7 Tage aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr).
+Das Modell ist ein Gauß-Prozess aus Tagesrhythmus, langsamem Trend, kurzfristigen Schwankungen (Ornstein-Uhlenbeck) und Messrauschen. Der Mittelwert wird über die geschätzte Kurve gebildet, nicht über die einzelnen Messpunkte. Viele Messungen zur selben Tageszeit verschieben ihn dadurch kaum. Er nutzt alle Messungen der letzten Zeit und gilt für 7 bis 22 Uhr.
 
 Der Langzeittrend zeigt das geschätzte Tagesmittel über höchstens ein Jahr. Dazu vergleicht die App die letzten 30 Tage mit den 30 Tagen davor, bei weniger Daten entsprechend kürzere Zeiträume. Als Veränderung gilt nur, was größer ist als die Unsicherheit.
 
