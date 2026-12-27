@@ -39,6 +39,9 @@ a{color:var(--acc)}a.help{display:inline-block;padding:10px 0}
 @keyframes nod{40%{transform:translateY(4px)}}@keyframes pulse{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.nod,.pulse{animation:none}}
 details{margin-top:10px}summary{color:var(--acc);padding:10px 0;cursor:pointer}details ul{margin:0 0 10px;padding-left:20px}details li{margin-bottom:8px}
+.ring{position:relative;width:210px;margin:6px auto 14px}.ring text{fill:var(--ink);font-size:30px;font-weight:650;font-variant-numeric:tabular-nums}.ring circle{fill:none;stroke-width:6}
+.steps{color:var(--mute);font-size:15px;margin:0 0 6px}ul.tips{margin:0 0 12px;padding-left:20px}ul.tips li{margin-bottom:6px}
+label.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:17px;min-height:44px;margin:0 0 10px}label.check input{-webkit-appearance:auto;appearance:auto;width:24px;height:24px;min-height:0;margin:0;flex:none}
 [hidden]{display:none!important}
 @media print{nav,.noprint{display:none!important}body{background:#fff;color:#000;padding:0}section.card{padding:0;break-inside:avoid}}
 </style>
@@ -120,12 +123,12 @@ const Giraffe=(()=>{
 'use strict';
 const KEY='blutdruck-v1',// nur zum Übernehmen alter Daten
 OLDTAGS={stress:'Stress',sport:'Sport',unwohl:'Unwohlsein',termin:'Nach Termin'};
-const blank=()=>({v:1,entries:[],backup:0});
+const blank=()=>({v:1,entries:[],backup:0,melody:false});
 let S=blank(),memOnly=false,tab='messen',msg='',mood='',cache=null;
 try{const r=localStorage.getItem(KEY);if(r)try{S=merge(JSON.parse(r))}catch(e){localStorage.setItem(KEY+'-defekt-'+Date.now(),r)}}catch(e){memOnly=true} // Unlesbares wird aufgehoben, nie überschrieben
 // Früher gab es ein Feld für den Anlass: Der Text wandert in die Notiz, damit nichts verloren geht
 function clean(x){return{id:String(x.id),t:x.t,sys:x.sys,dia:x.dia,pulse:Number.isFinite(x.pulse)?x.pulse:null,note:[OLDTAGS[x.tag],x.note].filter(Boolean).join(', ')}}
-function merge(o){return{...blank(),entries:(o.entries||[]).map(clean),backup:o.backup||0}}
+function merge(o){return{...blank(),entries:(o.entries||[]).map(clean),backup:o.backup||0,melody:!!o.melody}}
 function save(){cache=null;try{localStorage.setItem(KEY,JSON.stringify(S));memOnly=false}catch(e){memOnly=true}}
 // Der Mittelwert und die Tageskurve gelten für die Wachzeit
 const FROM=7,TO=22,HELP='https://github.com/thepith/blutdruck';
@@ -211,11 +214,51 @@ const KEYL='<div class="key"><span><i style="background:var(--sys)"></i>Oberer W
 // Stimmung nur danach, ob und wann gemessen wurde, nie nach den Werten. Beim Warnhinweis (mood 'aus') bleibt sie weg.
 function stage(m){if(m==='aus')return'';const E=past(),last=E.length?Math.max(...E.map(e=>e.t)):0;
   return`<div class="stage">${Giraffe.draw(m||(!last?'hello':Date.now()-last>3*GP.DAY?'sleep':'awake'))}</div>`}
+// Leise Melodie, live erzeugt: weiche Akkorde und langsame Töne einer pentatonischen Tonleiter, dazu ein Signalton
+const Sound=(()=>{let ac=null,room=null,bus=null;
+  function open(loud){try{if(loud&&navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
+    if(!ac){ac=new C();const n=ac.sampleRate*3,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
+      room=ac.createConvolver();room.buffer=b;const g=ac.createGain();g.gain.value=.5;room.connect(g).connect(ac.destination)}
+    if(ac.state!=='running')ac.resume().catch(()=>{});return true}
+  function note(out,f,t,len,vol,rise){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+rise);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(out);o.start(t);o.stop(t+len+.05)}
+  function stop(fade=1.5){if(!bus)return;const b=bus,t=ac.currentTime;bus=null;b.gain.cancelScheduledValues(t);b.gain.setValueAtTime(b.gain.value,t);b.gain.linearRampToValueAtTime(0,t+fade);setTimeout(()=>b.disconnect(),fade*1000+200)}
+  function play(sec){if(!open(true))return;stop(.3);bus=ac.createGain();bus.gain.value=.8;bus.connect(ac.destination);bus.connect(room);
+    const t0=ac.currentTime+.2,chords=[[146.83,220,293.66],[98,146.83,246.94],[123.47,185,293.66],[110,164.81,277.18]],scale=[293.66,329.63,369.99,440,493.88,587.33];
+    for(let t=0,i=0;t<sec;t+=12,i++)for(const f of chords[i%4])note(bus,f,t0+t,16,.045,5);
+    let k=2;for(let t=3;t<sec-4;t+=2.6+Math.random()*2.6){k=Math.max(0,Math.min(5,k+[-2,-1,-1,1,1,2][Math.floor(Math.random()*6)]));note(bus,scale[k],t0+t,5,.07,.09);note(bus,scale[k]*2,t0+t,2.5,.012,.05)}}
+  function chime(){if(!open(false))return;const t=ac.currentTime+.05;for(const[f,d]of[[587.33,0],[880,.35]]){note(ac.destination,f,t+d,2.4,.16,.015);note(room,f,t+d,2.4,.1,.015)}if(navigator.vibrate)navigator.vibrate(200)}
+  return{open,play,stop,chime,get on(){return!!bus}}
+})();
+// Geführte Messung: info -> rest -> m1 -> pause -> m2 -> done
+const REST=300,PAUSE=120;let G=null,lock=null;
+async function awake(on){try{if(on){if(!lock&&navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}else if(lock){await lock.release();lock=null}}catch(e){}}
+function guide(step){G={...G,step};const sec={rest:REST,pause:PAUSE}[step];G.total=sec||0;G.end=sec?Date.now()+sec*1000:0;
+  if(sec){Sound.open(S.melody);if(S.melody)Sound.play(sec);awake(true)}else Sound.stop();if(step==='done')awake(false);
+  tab='messen';draw();scrollTo(0,0)}
+function endGuide(){Sound.stop(.6);awake(false);G=null;draw();scrollTo(0,0)}
+const left=()=>Math.max(0,Math.ceil((G.end-Date.now())/1000)),mmss=n=>Math.floor(n/60)+':'+pad(n%60);
+function tick(){if(!G||!G.end)return;const n=left();if(!n){Sound.stop();Sound.chime();guide(G.step==='rest'?'m1':'m2');return}
+  const t=$('#clock'),c=$('#arc');if(t&&t.textContent!==mmss(n)){t.textContent=mmss(n);c.style.strokeDashoffset=100*(1-n/G.total)}}
+setInterval(tick,250);
+const ring=()=>{const n=left();return`<div class="ring"><svg viewBox="0 0 120 120" role="timer" aria-label="Verbleibende Zeit"><circle cx="60" cy="60" r="54" stroke="var(--line)"/><circle id="arc" cx="60" cy="60" r="54" pathLength="100" stroke="var(--acc)" stroke-linecap="round" stroke-dasharray="100" style="stroke-dashoffset:${100*(1-n/G.total)}" transform="rotate(-90 60 60)"/><text id="clock" x="60" y="70" text-anchor="middle">${mmss(n)}</text></svg></div>`};
+const FIELDS='<div class="three"><label>Oberer<input name="sys" enterkeyhint="next" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Unterer<input name="dia" enterkeyhint="next" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Puls<input name="pulse" enterkeyhint="done" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label></div>';
+function guideView(){const st=G.step,v=G.vals,hi=v.length&&isHigh(v[v.length-1]),card=x=>`<section class="card">${x}</section>`,no={rest:1,m1:2,pause:3,m2:4}[st],
+    head=t=>`<p class="steps">Schritt ${no} von 4</p><h2>${t}</h2>`,mel=`<button data-a="melody" aria-pressed="${S.melody}">Melodie ${S.melody?'aus':'an'}</button>`,cancel='<button data-a="gend">Abbrechen</button>',
+    pic=hi?'':stage(st==='done'?'happy':'calm'),warn=hi?box(WARN,1):'';
+  if(st==='info')return`<h1>Geführte Messung</h1>${pic}${card(`<h2>So misst du richtig</h2><p>Das sagt die Leitlinie zur Messung zu Hause:</p><ul class="tips"><li>Im Sitzen messen, Manschette am Oberarm</li><li>Vorher mindestens 5 Minuten ruhig sitzen</li><li>Zweimal messen, mit 1–2 Minuten Abstand</li><li>Am besten morgens und abends</li></ul><p>Außerdem allgemein empfohlen:</p><ul class="tips"><li>Rücken anlehnen, Füße auf den Boden, Beine nicht überkreuzen</li><li>Arm ablegen, Manschette auf Herzhöhe</li><li>In der Ruhezeit und beim Messen nicht sprechen</li><li>30 Minuten vorher kein Kaffee, kein Rauchen, kein Sport</li><li>Vorher zur Toilette gehen</li></ul><p class="mute">Bei unregelmäßigem Puls können Messungen zu Hause ungenau sein. Sprich dann mit deiner Arztpraxis.</p>`)}
+    ${card(`<h2>Ablauf</h2><p>5 Minuten Ruhe, messen, 2 Minuten Pause, noch einmal messen. Am Ende jeder Pause ertönt ein leiser Ton.</p><label class="check"><input type="checkbox" id="mel"${S.melody?' checked':''}>Ruhige Melodie in den Pausen</label><p class="mute">Musik kann den Blutdruck etwas senken. Miss am besten immer mit oder immer ohne.</p><button class="main" data-a="gstart">5 Minuten Ruhe starten</button><p></p><div class="btns">${cancel}</div>`)}
+    <p class="mute"><a class="help" href="${GUIDE}" target="_blank" rel="noopener">Leitlinie Hypertonie, Kurzfassung (PDF)</a><br>Heimblutdruckmessung: Tabelle 4 auf S. 8 und Tabelle 8 auf S. 14. Die allgemeinen Empfehlungen stammen nicht aus der Kurzfassung.</p>`;
+  if(st==='rest'||st==='pause')return`<h1>Geführte Messung</h1>${warn}${pic}${card(`${head(st==='rest'?'Zur Ruhe kommen':'Kurze Pause')}${ring()}<p>${st==='rest'?'Lehn dich an, stell beide Füße auf den Boden und leg den Arm ab. Die Manschette kann schon angelegt sein. Atme ruhig und sprich nicht.':`Erste Messung gespeichert: <b>${v[0].sys}/${v[0].dia}</b>. Bleib ruhig sitzen und lass die Manschette angelegt.`}</p><p class="mute">Lass die App geöffnet, sonst hörst du den Ton am Ende vielleicht nicht.</p><div class="btns">${mel}<button data-a="gskip">Überspringen</button>${st==='rest'?cancel:'<button data-a="gend">Beenden</button>'}</div>`)}`;
+  if(st==='m1'||st==='m2')return`<h1>Geführte Messung</h1>${pic}${card(`${head(st==='m1'?'Jetzt messen':'Jetzt zum zweiten Mal messen')}<p>Starte dein Messgerät. Bleib still sitzen und sprich nicht, bis es fertig ist. Trage dann die Werte ein.</p><form id="gf">${FIELDS}<button class="main">${st==='m1'?'Speichern und Pause starten':'Speichern'}</button></form><p></p><div class="btns">${st==='m1'?cancel:'<button data-a="gend">Beenden</button>'}</div>`)}`;
+  const av=k=>Math.round((v[0][k]+v[1][k])/2);
+  return`<h1>Geschafft</h1>${warn}${pic}${card(`<h2>Mittelwert</h2><p class="big">${av('sys')}/${av('dia')}</p><div class="row"><span>1. Messung</span><b>${v[0].sys}/${v[0].dia}${v[0].pulse?' · Puls '+v[0].pulse:''}</b></div><div class="row"><span>2. Messung</span><b>${v[1].sys}/${v[1].dia}${v[1].pulse?' · Puls '+v[1].pulse:''}</b></div><p class="mute">Beide Messungen sind gespeichert.</p><button class="main" data-a="gend">Fertig</button>`)}`}
+const isHigh=e=>e.sys>=180||e.dia>=110,WARN='<b>Sehr hoher Wert.</b> Setz dich ruhig hin und miss nach ein paar Minuten noch einmal. Bei Brustschmerz, Atemnot, Lähmung, Seh- oder Sprachstörung oder starkem Kopfschmerz sofort <b>112</b> anrufen. Bleibt der Wert ohne Beschwerden so hoch, noch heute ärztlich abklären, außerhalb der Sprechzeiten unter <b>116117</b>.';
 const V={
-messen(){const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+messen(){if(G)return guideView();const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   return`<h1>Messen</h1>${stage(mood)}${memOnly?'<div class="warn">Hier kann nichts dauerhaft gespeichert werden. Diese Ansicht ist nur zum Ausprobieren.</div>':!standalone?'<div class="warn">Tipp: Lege die App über das Browsermenü auf den Home-Bildschirm und öffne sie dann immer von dort. Browser und abgelegte App speichern oft getrennt.</div>':''}${msg}
-  <form class="card" id="f" style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px"><div class="three">
-  <label>Oberer<input name="sys" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Unterer<input name="dia" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required></label><label>Puls<input name="pulse" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label></div>
+  <button class="main" data-a="guide" style="margin-bottom:14px">Geführte Messung starten</button>
+  <form class="card" id="f" style="background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px"><h2>Werte direkt eintragen</h2>${FIELDS}
   <label>Zeitpunkt<input type="datetime-local" name="t" value="${localISO(Date.now())}"></label>
   <label>Notiz<input name="note" maxlength="200" autocomplete="off"></label><button class="main">Speichern</button></form>`},
 verlauf(){const E=S.entries.slice().sort((a,b)=>b.t-a.t);return`<h1>Verlauf</h1>${E.length?`<section class="card"><h2>Letzte 60 Tage</h2>${KEYL}${histChart()}</section><section class="card"><h2>Messungen</h2>${E.slice(0,100).map(e=>`<div class="row"><div><b>${e.sys}/${e.dia}</b>${e.pulse?` · Puls ${e.pulse}`:''}<div class="mute">${when(e.t)}${e.note?'<br>'+esc(e.note):''}</div></div><button class="noprint" data-del="${esc(e.id)}">Löschen</button></div>`).join('')}${E.length>100?'<p class="mute">Ältere Messungen stehen im CSV-Export.</p>':''}</section>`:'<section class="card"><p>Noch keine Messungen.</p></section>'}`},
@@ -281,11 +324,17 @@ function draw(){$('#app').innerHTML=V[tab]();$('#nav').innerHTML=[['messen','Mes
 async function give(name,text,type){const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return true}
 const box=(t,w)=>`<div class="${w?'warn':'card'}" role="status" style="${w?'':'background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px'}">${t}</div>`;
-document.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target),num=k=>/^\d+$/.test((d.get(k)||'').trim())?+d.get(k):NaN,sys=num('sys'),dia=num('dia'),pr=(d.get('pulse')||'').trim(),pulse=pr?num('pulse'):null,t=+new Date(d.get('t'));
+// Weiter zum nächsten Feld: mit Enter oder sobald der Wert vollständig ist (beginnt er mit 1 oder 2, dann dreistellig, sonst zweistellig)
+function nextField(el){const o=['sys','dia','pulse'],i=o.indexOf(el.name),f=el.form;if(o[i+1]){f[o[i+1]].focus();f[o[i+1]].select()}else f.querySelector('button.main').focus()}
+const isValue=el=>el.matches&&el.matches('input[name=sys],input[name=dia],input[name=pulse]');
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&isValue(e.target)){e.preventDefault();nextField(e.target)}});
+document.addEventListener('input',e=>{const el=e.target;if(!isValue(el)||el.name==='pulse'||!/^insert/.test(e.inputType||'')||el.selectionStart!==el.value.length)return;if(/^([12]\d\d|[3-9]\d)$/.test(el.value))nextField(el)});
+document.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target),num=k=>/^\d+$/.test((d.get(k)||'').trim())?+d.get(k):NaN,sys=num('sys'),dia=num('dia'),pr=(d.get('pulse')||'').trim(),pulse=pr?num('pulse'):null,guided=e.target.id==='gf',t=guided?Date.now():+new Date(d.get('t'));
   const bad=!(sys>=60&&sys<=280&&dia>=30&&dia<=180&&sys>dia)?'Bitte prüfe die Werte: Der obere muss größer sein als der untere.':pr&&!(pulse>=25&&pulse<=240)?'Bitte prüfe den Puls.':!t||t>Date.now()+6e4?'Bitte prüfe den Zeitpunkt.':'';
   if(bad){alert(bad);return}
-  S.entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,sys,dia,pulse,note:d.get('note').trim()});save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  const high=sys>=180||dia>=110;mood=high?'aus':'happy';msg=high?box('<b>Sehr hoher Wert.</b> Setz dich ruhig hin und miss nach ein paar Minuten noch einmal. Bei Brustschmerz, Atemnot, Lähmung, Seh- oder Sprachstörung oder starkem Kopfschmerz sofort <b>112</b> anrufen. Bleibt der Wert ohne Beschwerden so hoch, noch heute ärztlich abklären, außerhalb der Sprechzeiten unter <b>116117</b>.',1):box(`Gespeichert: <b>${sys}/${dia}</b>. Am besten nach 1–2 Minuten noch einmal messen.`);draw();scrollTo(0,0);msg='';mood=''});
+  S.entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,sys,dia,pulse,note:(d.get('note')||'').trim()});save();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if(guided){G.vals=[...G.vals,{sys,dia,pulse}];guide(G.step==='m1'?'pause':'done');return}
+  const high=isHigh({sys,dia});mood=high?'aus':'happy';msg=high?box(WARN,1):box(`Gespeichert: <b>${sys}/${dia}</b>. Am besten nach 1–2 Minuten noch einmal messen.`);draw();scrollTo(0,0);msg='';mood=''});
 function addEntries(list){const sig=x=>x.t+'|'+x.sys+'|'+x.dia+'|'+(x.pulse||''),ids=new Set(S.entries.map(x=>x.id)),sigs=new Set(S.entries.map(sig)),add=[];
   for(const x of list)if(!ids.has(x.id)&&!sigs.has(sig(x))){ids.add(x.id);sigs.add(sig(x));add.push(x)}
   S.entries=S.entries.concat(add);save();return add.length}
@@ -301,18 +350,23 @@ function parseCSV(txt){const out=[],bad=[];txt.split(/\r\n|\r|\n/).forEach((l,i)
 function loadCSV(txt){const{out,bad}=parseCSV(txt);if(!out.length){msg=box('In dieser Datei habe ich keine Messungen erkannt.',1);return}
   const a=out[0];if(!confirm(`${out.length} Messungen erkannt. Stimmt die erste?\n\n${when(a.t)}\nOberer ${a.sys}, Unterer ${a.dia}, Puls ${a.pulse||'–'}`))return;
   const n=addEntries(out);msg=box(`${n} Messungen geladen.${out.length>n?' '+(out.length-n)+' waren schon vorhanden.':''}${bad.length?' Nicht lesbar: Zeile '+bad.slice(0,10).join(', ')+(bad.length>10?' und weitere':'')+'.':''}`)}
-document.addEventListener('change',async e=>{
+document.addEventListener('change',async e=>{if(e.target.id==='mel'){S.melody=e.target.checked;save();return}
   if(e.target.id==='file'&&e.target.files[0]){const txt=(await e.target.files[0].text()).replace(/^\ufeff/,'');if(txt.trim()[0]!=='{')loadCSV(txt);else try{const o=JSON.parse(txt);if(!Array.isArray(o.entries)||!o.entries.every(x=>x.id&&[x.t,x.sys,x.dia].every(Number.isFinite)))throw 0;
     const n=addEntries(o.entries.map(clean));msg=box(n+' Messungen geladen.')}catch(x){msg=box('Das ist kein gültiges Backup dieser App.',1)}draw();msg=''}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const{t,a,del}=b.dataset;
   if(t){tab=t;draw();scrollTo(0,0)}
   if(del&&confirm('Diese Messung löschen?')){S.entries=S.entries.filter(x=>x.id!==del);save();draw()}
+  if(a==='guide'){G={vals:[]};guide('info')}
+  if(a==='gstart')guide('rest');
+  if(a==='gskip'){Sound.stop(.6);guide(G.step==='rest'?'m1':'m2')}
+  if(a==='gend')endGuide();
+  if(a==='melody'){S.melody=!S.melody;save();if(S.melody)Sound.play(left());else Sound.stop();b.textContent='Melodie '+(S.melody?'aus':'an');b.setAttribute('aria-pressed',S.melody)}
   if(a==='json'&&await give('Blutdruck-Backup-'+dkey(new Date())+'.json',JSON.stringify(S),'application/json')){S.backup=Date.now();save();draw()}
   if(a==='csv'){const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};give('Blutdruck-'+dkey(new Date())+'.csv','\ufeffZeit;Oberer;Unterer;Puls;Notiz\r\n'+S.entries.slice().sort((x,y)=>x.t-y.t).map(x=>[localISO(x.t).replace('T',' '),x.sys,x.dia,x.pulse||'',q(x.note||'')].join(';')).join('\r\n'),'text/csv')}
   if(a==='restore')$('#file').click();
   if(a==='print'){tab='bericht';draw();scrollTo(0,0)}
   if(a==='doprint')give('Blutdruck-Bericht-'+dkey(new Date())+'.pdf',makePDF(),'application/pdf');});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='messen'){const f=$('#f');if(f&&!f.sys.value&&!f.dia.value&&!f.note.value)draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G&&G.end){awake(true);if(Sound.on)Sound.open(true);tick()}if(!document.hidden&&tab==='messen'){const f=$('#f');if(f&&!f.sys.value&&!f.dia.value&&!f.note.value)draw()}});
 draw();
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

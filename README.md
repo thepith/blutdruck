@@ -6,6 +6,7 @@ Blutdruck-Tracker als Web-App. Läuft offline, alle Messwerte bleiben lokal auf 
 
 ## Funktionen
 
+- Geführte Messung mit Timer: 5 Minuten Ruhe, messen, 2 Minuten Pause, noch einmal messen. Auf Wunsch mit ruhiger Melodie
 - Oberer und unterer Wert, Puls und Notiz erfassen
 - Verlauf, geschätzter Tagesverlauf und Langzeittrend mit Unsicherheit
 - Gleitender 7-Tage-Mittelwert der Morgen- und Abendmessungen
@@ -43,6 +44,14 @@ Unter „Mehr“ → „Backup oder CSV laden“. Eine Zeile je Messung: Datum u
 Das bleibt jedem selbst überlassen. Je regelmäßiger und je besser über den Tag verteilt gemessen wird, desto genauer wird die Auswertung. Ein gutes Beispiel ist dreimal am Tag: morgens, mittags und abends.
 
 Die App erinnert nicht selbst. Wer möchte, legt sich dafür eine tägliche Erinnerung in einer Wecker-, Kalender- oder Erinnerungs-App an. Vorgaben einer Arztpraxis gehen vor.
+
+## Geführte Messung
+
+Unter „Messen“ → „Geführte Messung starten“ erklärt die App zuerst, wie man richtig misst, und führt dann durch zwei Messungen. Jede Messung wird sofort gespeichert. Pausen lassen sich überspringen.
+
+- Am Ende jeder Pause ertönt ein leiser Ton. Dafür muss die App geöffnet bleiben. Sie hält den Bildschirm an, wenn der Browser das unterstützt.
+- Die Melodie wird auf dem Gerät erzeugt und läuft auch offline. Ruhige Musik kann den Blutdruck etwas senken. Damit die Werte vergleichbar bleiben, am besten immer mit oder immer ohne Melodie messen.
+- Aus der Leitlinie zur Heimblutdruckmessung stammen: im Sitzen, am Oberarm, 5 Minuten Ruhe, zwei Messungen im Abstand von 1 bis 2 Minuten, morgens und abends. Die übrigen Hinweise in der App sind allgemeine Empfehlungen.
 
 ## 7-Tage-Mittel und Leitlinie
 
