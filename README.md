@@ -49,9 +49,9 @@ Die App erinnert nicht selbst. Wer möchte, legt sich dafür eine tägliche Erin
 Aus den Messungen morgens (5 bis 10 Uhr) und abends (18 bis 23 Uhr) berechnet die App einen gleitenden Mittelwert:
 
 1. Für jeden Tag wird ein Mittelwert der Morgenwerte und einer der Abendwerte gebildet.
-2. Diese Mittelwerte werden über die jeweils letzten 7 Kalendertage gemittelt, alle mit gleichem Gewicht.
+2. Diese Mittelwerte werden über die jeweils 7 Kalendertage davor gemittelt, alle mit gleichem Gewicht.
 
-Der heutige Tag zählt erst, wenn auch abends gemessen wurde. Die Kurve wird nur gezeichnet, wo mindestens 3 der 7 Tage Werte haben.
+Der Wert für einen Tag umfasst die 7 Tage davor, der Tag selbst zählt nicht mit. Der Wert für heute ist also der Mittelwert der letzten 7 vollen Tage. Messungen von heute fließen ab morgen ein. Die Kurve wird nur gezeichnet, wo mindestens 3 der 7 Tage Werte haben.
 
 **Das sagt die Leitlinie:** Die [Nationale VersorgungsLeitlinie Hypertonie, Kurzfassung](https://www.leitlinien.de/themen/hypertonie/pdf/hypertonie-vers1-0-kurz.pdf) (Version 1.0, 2023, Tabelle 4 auf S. 8 und Tabelle 8 auf S. 14) sieht für die Heimmessung 7 Tage mit je zwei Messungen morgens und abends vor, im Abstand von 1 bis 2 Minuten. Das Ergebnis ist der Mittelwert aller Messwerte. Als erhöht gilt er ab 135/85 mmHg.
 
